@@ -1,0 +1,1 @@
+html,body,#app{height:auto;background:transparent!important}body{padding:14px}.capture{background:var(--solid);border-radius:18px;padding:16px;box-shadow:0 10px 26px #0006;-webkit-app-region:drag}.capture input,.capture button{-webkit-app-region:no-drag}

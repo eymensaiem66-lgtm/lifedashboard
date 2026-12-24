@@ -10,6 +10,6 @@ export default defineConfig(({ mode }) => {
     resolve: one ? { alias: [{ find: /^(\.|\.\.)\/cloud\.js$/, replacement: new URL('./src/no-cloud.js', import.meta.url).pathname }] } : {},
     publicDir: one ? false : 'public',
     plugins: [preact(), ...(one ? [viteSingleFile()] : [])],
-    build: { outDir: one ? 'dist-preview' : 'dist', target: 'es2022', chunkSizeWarningLimit: 900 },
+    build: { outDir: one ? 'dist-preview' : 'dist', target: 'es2022', chunkSizeWarningLimit: 900, ...(one ? {} : { rollupOptions: { input: ['index.html', 'capture.html'] } }) },
   };
 });

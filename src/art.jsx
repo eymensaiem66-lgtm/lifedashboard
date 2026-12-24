@@ -91,6 +91,32 @@ export function City() { // ENMA headquarters: a black tower over a wet street, 
   </svg>;
 }
 
+// Sol Coast: an invented beach city at sunset
+function Palm({ x, y, h, lean = 0, s = 1, fill = '#1b0a2c' }) {
+  const tx = x + lean, ty = y - h, fr = [[-172, 96], [-150, 88], [-122, 70], [-92, 58], [-60, 68], [-30, 86], [-8, 96], [12, 78], [168, 80]];
+  return <g fill={fill}><path d={`M${x - 6 * s} ${y}Q${x + lean * .25 - 4 * s} ${y - h * .55} ${tx - 3 * s} ${ty}h${6 * s}Q${x + lean * .25 + 5 * s} ${y - h * .55} ${x + 7 * s} ${y}z`} />
+    {fr.map(([a, l], i) => { const r = a * Math.PI / 180, L = l * s, ex = tx + Math.cos(r) * L, ey = ty + Math.sin(r) * L * .72 + L * .34, cx = tx + Math.cos(r) * L * .55, cy = ty + Math.sin(r) * L * .9 - 6 * s; return <path key={i} d={`M${tx} ${ty}Q${cx} ${cy} ${ex} ${ey}Q${cx + 2} ${cy + 17 * s} ${tx} ${ty + 6 * s}z`} />; })}<circle cx={tx - 4 * s} cy={ty + 6 * s} r={4 * s} /><circle cx={tx + 5 * s} cy={ty + 7 * s} r={4 * s} /></g>;
+}
+const Sky = ({ id }) => <linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stop-color="#241046" /><stop offset=".3" stop-color="#6d2a86" /><stop offset=".55" stop-color="#e8487f" /><stop offset=".78" stop-color="#ff8f5e" /><stop offset="1" stop-color="#ffd98a" /></linearGradient>;
+let strip;
+export function CoastStrip() {
+  if (strip) return strip; const r = rng(515), glints = [];
+  for (let i = 0; i < 60; i++) { const y = 338 + r() * 62, w = 8 + r() * 46 * (y - 320) / 60; glints.push(<rect key={i} x={690 + (r() - .5) * 230 * (1 + (y - 338) / 40) - w / 2} y={y} width={w} height="2" fill="#ffe7a6" opacity={.25 + r() * .6} />); }
+  const hotel = (x, w, top, c, n, sign) => { const o = [], fl = Math.floor((404 - top - 30) / 26); for (let i = 0; i < fl; i++) { const y = top + 34 + i * 26; o.push(<path key={'l' + i} d={`M${x} ${y - 7}h${w}`} stroke={c} stroke-width="2" opacity=".75" />); for (let k = 0; k < n; k++) o.push(<rect key={i + '-' + k} x={x + 12 + k * (w - 24) / n} y={y} width={(w - 24) / n - 7} height="12" rx="2" fill={r() > .42 ? '#ffd98a' : '#3a1552'} opacity=".95" />); } return <g key={x}><path d={`M${x} 404V${top + 12}q0-12 12-12h${w - 24}q12 0 12 12v${392 - top}z`} fill="#4b1c63" /><path d={`M${x + w * .38} ${top}v-34h${w * .24}v34`} fill="#5d2476" stroke={c} stroke-width="2.5" />{o}{sign && <text x={x + w / 2} y={top + 20} text-anchor="middle" fill="#fff" stroke={c} stroke-width="5" paint-order="stroke" style="font:800 15px Archivo Variable,sans-serif;font-stretch:125%">{sign}</text>}</g>; };
+  return strip = <svg class="strip" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><Sky id="cs1" /><linearGradient id="cs2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff9a6b" /><stop offset="1" stop-color="#7a2f86" /></linearGradient><linearGradient id="cs3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff2c2" /><stop offset="1" stop-color="#ffb45e" /></linearGradient><linearGradient id="cs4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff6a9c" /><stop offset=".5" stop-color="#c22c6c" /><stop offset="1" stop-color="#5a1247" /></linearGradient><filter id="cs5" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10" /></filter></defs>
+    <rect width="1200" height="345" fill="url(#cs1)" /><circle cx="690" cy="262" r="150" fill="#ffd98a" opacity=".28" filter="url(#cs5)" /><circle cx="690" cy="262" r="92" fill="url(#cs3)" />
+    {[[120, 96, 250], [420, 62, 190], [860, 84, 300], [980, 150, 200], [300, 172, 280], [620, 146, 160]].map(([x, y, w]) => <path key={x} d={`M${x} ${y}q${w * .2}-20 ${w * .42}-10 ${w * .2}-14 ${w * .35} 4 ${w * .15}-2 ${w * .23} 8z`} fill="#ffb0a0" opacity=".5" />)}
+    <path d="M0 336v-26h40v-34h34v20h38v-46h26v52h52v-22h44v34h70v-18h30v18h80v22zM960 336v-22h50v-30h28v18h40v-40h30v48h40v-20h52v46z" fill="#8a2f7e" opacity=".85" />
+    <rect y="336" width="1200" height="70" fill="url(#cs2)" />{glints}<path d="M0 400q300-14 640-2t560-4v30H0z" fill="#f0a072" /><path d="M0 408q300-10 640 0t560-2v20H0z" fill="#8c3a63" />
+    {hotel(26, 150, 214, '#3fe0d0', 4)}{hotel(988, 176, 166, '#ff5fa6', 5, 'SOLANA')}{hotel(196, 118, 262, '#ffd36b', 3)}
+    <rect y="418" width="1200" height="102" fill="#24102f" /><path d="M0 419h1200" stroke="#ff9a6b" stroke-width="2" opacity=".8" /><path d="M0 472h1200" stroke="#ffd36b" stroke-width="4" stroke-dasharray="58 44" opacity=".75" /><path d="M560 420h260l60 100H470z" fill="#ff9a6b" opacity=".16" />
+    <Palm x={360} y={424} h={230} lean={-34} /><Palm x={905} y={426} h={290} lean={42} s={1.15} /><Palm x={960} y={424} h={196} lean={-26} s={.85} /><Palm x={452} y={420} h={150} lean={18} s={.7} fill="#3a1450" />
+    <g transform="translate(596 392)"><ellipse cx="136" cy="78" rx="150" ry="10" fill="#0d0514" opacity=".75" /><path d="M2 52q2-14 24-18l54-8 34-26q4-3 10-3h44q8 0 14 6l22 20q36 2 56 10 12 5 12 18v8q0 6-8 6H12q-10 0-10-8z" fill="url(#cs4)" /><path d="m88 26 28-22h4l-6 24zM176 28l-8-26h4l22 24z" fill="#ffe3c2" opacity=".85" /><path d="M118 28q2-14 10-14t10 14zM146 28q2-15 11-15t11 15z" fill="#1b0a2c" /><circle cx="128" cy="10" r="7" fill="#1b0a2c" /><circle cx="157" cy="9" r="7" fill="#1b0a2c" /><path d="M150 4q-14-6-20 4l-9 1 8 3z" fill="#1b0a2c" /><path d="M8 40q120-14 256-4" stroke="#ffc6d6" stroke-width="2.5" fill="none" /><path d="M258 36h12v9h-14z" fill="#ff3b4f" /><path d="M2 42h12v8H2z" fill="#fff0c0" /><ellipse cx="270" cy="42" rx="26" ry="9" fill="#ff3b4f" opacity=".35" filter="url(#cs5)" />{[58, 220].map((x) => <g key={x}><circle cx={x} cy="62" r="20" fill="#12071c" /><circle cx={x} cy="62" r="11" fill="#ffd9b0" /><path d={`M${x - 11} 62h22M${x} 51v22`} stroke="#6b2a55" stroke-width="3" /></g>)}</g>
+    {[[520, 398, 1], [548, 402, .8]].map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`} fill="none" stroke="#ff5f8f" stroke-linecap="round"><path d="M0 26V4M7 26l-3-13 4-9" stroke-width="2.4" /><path d="M-8-4q10-12 22-4-8 12-22 4z" fill="#ff7fa8" stroke-width="2" /><path d="M-6-5q-12-8-3-16t2-14q-6-4-9 2" stroke-width="4" /></g>)}
+  </svg>;
+}
+export const CoastSky = () => <svg class="scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><Sky id="ck1" /><linearGradient id="ck2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#170824" stop-opacity=".82" /><stop offset=".7" stop-color="#1f0b2e" stop-opacity=".7" /><stop offset="1" stop-color="#1f0b2e" stop-opacity=".45" /></linearGradient></defs><rect width="1600" height="1000" fill="url(#ck1)" /><circle cx="1120" cy="800" r="170" fill="#ffe3a0" opacity=".8" /><rect width="1600" height="1000" fill="url(#ck2)" /><Palm x={90} y={1010} h={620} lean={70} s={2.6} fill="#13061e" /><Palm x={1500} y={1010} h={760} lean={-90} s={3} fill="#13061e" /><Palm x={1330} y={1010} h={430} lean={40} s={2} fill="#1d0a2c" /></svg>;
+
 const HAIR = [
   { hair: '#c9262b', shade: '#7c1418', visor: '#ffe3d8', coat: '#1c1315', skin: '#f0cdbd' },
   { hair: '#ece3dc', shade: '#a8958e', visor: '#ff2b2b', coat: '#2a1013', skin: '#d8a083' },
@@ -98,11 +124,17 @@ const HAIR = [
   { hair: '#6b5a58', shade: '#3d3231', visor: '#ffb02e', coat: '#171112', skin: '#f3d8ca' },
 ];
 export const AVATARS = HAIR.length;
-export function Portrait({ n = 0 }) {
-  const c = HAIR[n % HAIR.length], long = n % 2 === 1;
+const COAST = [
+  { hair: '#ff7fb0', shade: '#c94488', visor: '#ffd36b', coat: '#1fb5ad', skin: '#e0a07c' },
+  { hair: '#2a1733', shade: '#150a1c', visor: '#ff5f8f', coat: '#ff8a4d', skin: '#a86848' },
+  { hair: '#ffe0a3', shade: '#d99a55', visor: '#58e0d6', coat: '#8a3fd1', skin: '#f3c3a3' },
+  { hair: '#5a2a1e', shade: '#35160f', visor: '#ff9a4d', coat: '#f4ecdf', skin: '#c98560' },
+];
+export function Portrait({ n = 0, coast }) {
+  const c = (coast ? COAST : HAIR)[n % HAIR.length], long = n % 2 === 1;
   return <svg viewBox="0 0 200 200" class="portrait" aria-hidden="true">
-    <defs><linearGradient id={'pb' + n} x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5c1013" /><stop offset="1" stop-color="#0c0607" /></linearGradient></defs>
-    <rect width="200" height="200" fill={`url(#pb${n})`} /><path d="M0 150 200 60v26L0 176z" fill={c.visor} opacity=".2" />
+    <defs><linearGradient id={'pb' + n + (coast ? 'c' : '')} x1="0" y1="0" x2={coast ? 0 : 1} y2="1"><stop stop-color={coast ? '#5b2a8f' : '#5c1013'} />{coast && <stop offset=".55" stop-color="#ff5f8f" />}<stop offset="1" stop-color={coast ? '#ffc06b' : '#0c0607'} /></linearGradient></defs>
+    <rect width="200" height="200" fill={`url(#pb${n}${coast ? 'c' : ''})`} />{coast && <circle cx="150" cy="96" r="44" fill="#ffe9a8" />}<path d="M0 150 200 60v26L0 176z" fill={c.visor} opacity=".2" />
     {long && <path d="M46 92q-18 60-10 108h128q10-50-10-108z" fill={c.shade} />}
     <path d="M20 200q6-42 56-50h48q50 8 56 50z" fill={c.coat} />
     <path d="M82 128h36v26l-18 16-18-16z" fill={c.skin} /><path d="M82 140q18 16 36 0v8l-18 16-18-16z" fill="#000" opacity=".18" />
@@ -113,7 +145,7 @@ export function Portrait({ n = 0 }) {
     <path d="M100 26q-60 0-54 72l4-6q0-46 50-66zM128 36l22-14-8 22 20-4-14 18z" fill={c.shade} />
     <path d="M62 52q16-18 38-18" stroke="#fff" stroke-width="4" fill="none" opacity=".5" stroke-linecap="round" />
     <path d="M62 152 74 200M138 152l-12 48" stroke={c.visor} stroke-width="3" /><path d="M64 150q36 26 72 0l8 14q-44 30-88 0z" fill="#0a0506" />
-    <circle cx="149" cy="104" r="7" fill="#0a0506" stroke={c.visor} stroke-width="3" />
+    {!coast && <circle cx="149" cy="104" r="7" fill="#0a0506" stroke={c.visor} stroke-width="3" />}
   </svg>;
 }
 
@@ -123,8 +155,8 @@ export const BOSSES = [
   { name: 'The Overthinker', line: '“But what if it goes wrong?”' },
   { name: 'Burnout', line: '“Rest is for people who finished.”' },
 ];
-export function BossArt({ n = 0, hurt = 0 }) {
-  const c = ['#ff2b2b', '#f1e4dc', '#ffb02e', '#ff6a3d'][n % 4];
+export function BossArt({ n = 0, hurt = 0, coast }) {
+  const c = (coast ? ['#ff4f8b', '#3fe0d0', '#ffd36b', '#ff8a4d'] : ['#ff2b2b', '#f1e4dc', '#ffb02e', '#ff6a3d'])[n % 4];
   const horns = ['M52 70Q20 40 34 6q18 34 50 42zM148 70q32-30 18-64-18 34-50 42z', 'M60 56 40 14l36 28zM140 56l20-42-36 28zM100 42 92 4h16z', 'M50 80Q4 76 10 30q18 28 52 26zM150 80q46-4 40-50-18 28-52 26z', 'M56 60Q60 26 44 2q34 14 38 44zM100 46Q86 22 100 0q14 22 0 46zM144 60q-4-34 12-58-34 14-38 44z'][n % 4];
   const eyes = ['M58 92l34 12-6 14-26-6zM142 92l-34 12 6 14 26-6z', 'M56 92h34v18H56zM110 92h34v18h-34z', 'M100 76a16 12 0 1 0 .1 0zM68 104a11 8 0 1 0 .1 0zM132 104a11 8 0 1 0 .1 0z', 'M56 100l18-14 18 20-18 10zM144 100l-18-14-18 20 18 10z'][n % 4];
   return <svg viewBox="0 0 200 200" class="bossart" aria-hidden="true">

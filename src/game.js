@@ -1,6 +1,7 @@
 // Every number in the app (XP, coins, health, streaks...) is worked out from the saved history.
 // Nothing is stored as a running total, so two synced devices can never disagree about a score.
 import { addDays, weekday } from './dates.js';
+import { dues } from './bills.js';
 
 export const DIFF = {
   easy: { label: 'Easy', xp: 10, coins: 5, energy: 10, hurt: 4 },
@@ -21,7 +22,7 @@ export const logId = (task, date) => task.type === 'habit' ? `log:${task.id}:${d
 export const isScheduled = (h, date) => date >= h.created && (h.days?.length ? h.days.includes(weekday(date)) : true);
 
 export function derive(items, today) {
-  const by = { task: [], log: [], boss: [], reward: [], buy: [], vital: [], workout: [], money: [], goal: [], event: [], session: [], routine: [], plan: [], block: [], body: [], exercise: [] };
+  const by = { task: [], log: [], boss: [], reward: [], buy: [], vital: [], workout: [], money: [], goal: [], event: [], session: [], routine: [], plan: [], block: [], body: [], exercise: [], cal: [], bill: [], paid: [], pot: [], save: [], review: [] };
   for (const it of Object.values(items)) if (!it.d && by[it.k]) by[it.k].push(it);
   const profile = items.profile && !items.profile.d ? items.profile : null;
   const logs = by.log.sort((a, b) => a.at - b.at);
@@ -29,6 +30,11 @@ export function derive(items, today) {
   const habits = by.task.filter((t) => t.type === 'habit' && !t.paused);
   by.session.sort((a, b) => b.performed_on.localeCompare(a.performed_on) || b.at - a.at);
   const vitals = Object.fromEntries(by.vital.map((v) => [v.date, v]));
+
+  // Outside calendars and bill dates join the person's own events, marked so they can't be edited here
+  const isPaid = (id) => !!items[id] && !items[id].d;
+  const event = [...by.event, ...by.cal.filter((c) => !c.hidden).flatMap((c) => (c.events || []).map((e) => ({ id: `${c.id}:${e.u}`, k: 'event', title: e.t, date: e.d, time: e.h || '', end: e.e, where: e.w, ext: c.name || 'your calendar' }))),
+    ...by.bill.flatMap((b) => dues(b, addDays(today, -45), addDays(today, 75), isPaid).filter((d) => !b.stopped || d.date <= b.stopped).map((d) => ({ id: `due:${b.id}:${d.date}`, k: 'event', title: `${b.name} ${d.paid ? 'paid' : 'due'}`, date: d.date, time: '', ext: 'bill' })))];
 
   // Per-day totals
   const days = {};
@@ -98,7 +104,10 @@ export function derive(items, today) {
     : t.date === date || (date === today && t.date < today && !logOf(t)) || (logOf(t)?.date === date))
     .sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.at - b.at);
 
-  return { ...by, profile, logs, done, habits, days, stats, xp, ...levelFrom(xp), coins: wallet, hp, knockouts, energy, energyMax, streaks, streak, bosses, boss, vitals, logOf, agenda };
+  // Heat: what's overdue or failed today, from 0 to 5
+  const heat = Math.min(5, by.task.filter((t) => t.type === 'once' && t.date < today && !logOf(t)).length + (days[today]?.failed || 0));
+
+  return { ...by, event, isPaid, heat, profile, logs, done, habits, days, stats, xp, ...levelFrom(xp), coins: wallet, hp, knockouts, energy, energyMax, streaks, streak, bosses, boss, vitals, logOf, agenda };
 }
 
 // A finished workout also counts as something done

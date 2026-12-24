@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Plus, Dumbbell, Wallet, Pencil, Trash2, Minus, Download, Upload, LogIn, LogOut, Copy, Image as Img, ArrowDownLeft, ArrowUpRight, Droplet, Moon } from 'lucide-preact';
+import { Plus, Dumbbell, Pencil, Trash2, Minus, Download, Upload, LogIn, LogOut, Copy, Image as Img, Droplet, Moon, RefreshCw, Link2, Smartphone, CalendarDays } from 'lucide-preact';
 import { useApp, Card, Btn, Empty, IconBtn, Menu, Seg, cx, Avatar } from '../ui.jsx';
 import { ForgeImport } from './fitness.jsx';
-import { Bars, Roll } from '../charts.jsx';
-import { range, fmt, relDay, addDays, parseKey, keyOf } from '../dates.js';
+import { Bars } from '../charts.jsx';
+import { range, fmt, relDay, keyOf, addDays, weekday } from '../dates.js';
 import { THEMES } from '../words.js';
 import { pref } from '../store.js';
 import { media, avatarFrom } from '../media.js';
+import { calendars } from '../calendars.js';
 import { Title } from './plan.jsx';
 
 const MOODS = [['Rough', 'M8 17q4-5 8 0'], ['Low', 'M8 16q4-2.5 8 0'], ['Okay', 'M8 15.5h8'], ['Good', 'M8 14.5q4 3 8 0'], ['Great', 'M7.5 14q4.5 6 9 0z']];
@@ -35,18 +36,6 @@ function Note({ value, save }) {
   return <textarea id="note" rows={4} value={t} onInput={(e) => setT(e.currentTarget.value)} onBlur={flush} placeholder="How did it go?" />;
 }
 
-export function Money() {
-  const { g, w, act, edit, today } = useApp(); const cur = g.profile?.currency || 'EUR', m = today.slice(0, 7), money = (n, d = 2) => n.toLocaleString(undefined, { style: 'currency', currency: cur, minimumFractionDigits: d, maximumFractionDigits: d });
-  const mine = g.money.filter((x) => x.date.slice(0, 7) === m), sum = (l, d) => l.filter((x) => x.dir === d).reduce((n, x) => n + x.amount, 0), inn = sum(mine, 'in'), out = sum(mine, 'out');
-  const cats = Object.entries(mine.filter((x) => x.dir === 'out').reduce((o, x) => ({ ...o, [x.cat]: (o[x.cat] || 0) + x.amount }), {})).sort((a, b) => b[1] - a[1]);
-  const now = parseKey(today), months = Array.from({ length: 6 }, (_, i) => keyOf(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)).slice(0, 7)).map((k) => ({ key: k, v: Math.round(sum(g.money.filter((x) => x.date.slice(0, 7) === k), 'out')), label: fmt(k + '-01', { month: 'long', year: 'numeric' }), short: fmt(k + '-01', { month: 'short' }) }));
-  return <><Title sub={fmt(today, { month: 'long', year: 'numeric' })} action={<Btn kind="main" icon={Plus} onClick={() => edit('money')}>Add entry</Btn>}>{w('money')}</Title>
-    <div class="trio"><Card i={0} class="stat"><span class="bubble"><ArrowDownLeft size={17} /></span><strong>{money(inn)}</strong><b>Received</b></Card><Card i={1} class="stat accent"><span class="bubble"><ArrowUpRight size={17} /></span><strong>{money(out)}</strong><b>Spent</b></Card><Card i={2} class="stat"><span class="bubble"><Wallet size={17} /></span><strong>{money(inn - out)}</strong><b>Left over</b></Card></div>
-    <div class="two"><Card title="Spending by month"><Bars data={months} unit={cur} empty="Nothing logged yet." /></Card>
-      <Card title="This month by category">{cats.length ? <ul class="cats">{cats.map(([c, n]) => <li key={c}><span>{c}</span><b>{money(n)}</b><div class="track slim"><i style={{ width: `${n / cats[0][1] * 100}%` }} /></div></li>)}</ul> : <Empty icon={Wallet} title="No spending this month" />}</Card></div>
-    <Card title="Entries">{g.money.length ? <ul class="past">{g.money.sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at).slice(0, 40).map((x) => <li key={x.id}><span>{x.dir === 'in' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><b>{x.note || x.cat}</b><small>{relDay(x.date, today)}</small><em>{x.dir === 'in' ? '+' : '−'}{money(x.amount)}</em><Menu label="More for this entry" items={[[Pencil, 'Edit', () => edit('money', x)], [Trash2, 'Delete', () => act.remove({ ...x, title: x.note || x.cat })]]} /></li>)}</ul> : <Empty icon={Wallet} title="No entries yet" />}</Card></>;
-}
-
 export function ThemePicker() {
   const { theme, setTheme } = useApp();
   return <div class="themes" role="group" aria-label="Theme">{THEMES.map((t) => <button type="button" key={t.id} class={'th ' + t.id} aria-pressed={t.id === theme} onClick={() => setTheme(t.id)}><span class="sw"><i /><i /><i /></span><b>{t.name}</b><small>{t.note}</small></button>)}</div>;
@@ -67,8 +56,28 @@ export function Settings() {
     <Card title="You" i={2}><div class="row nowrap"><Avatar size={56} /><input aria-label="Your name" maxLength={40} value={nm} onInput={(e) => setNm(e.currentTarget.value)} onBlur={() => nm.trim() && nm.trim() !== g.profile?.name && act.profile({ name: nm.trim() })} /></div><div class="row"><Btn icon={Upload} onClick={() => face.current.click()}>Change picture</Btn></div><input ref={face} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; if (f) try { act.profile({ avatar: await avatarFrom(f) }); } catch (x) { toast(x.message); } }} /></Card>
     <Card title="Fitness" i={2}><div class="row"><Seg label="Weight units" value={g.profile?.unit || 'kg'} onChange={(unit) => act.profile({ unit })} options={[['kg', 'Kilograms'], ['lb', 'Pounds']]} /><ForgeImport /></div><p class="help">Changing units changes the label, not the numbers you’ve logged.</p></Card>
     {rpg && <Card title="Game rules" i={2}><label class="switch"><input type="checkbox" checked={!!g.profile?.gentle} onChange={(e) => act.profile({ gentle: e.currentTarget.checked })} /><span><b>Gentle mode</b><small>Missing something never costs {w('hp').toLowerCase()}.</small></span></label><p class="help">Normally, failing a {w('task')} costs 4 to 14 {w('hp').toLowerCase()} and a missed repeat costs 3. Days you don’t use the app count as rest days. At zero you lose 20 {w('coins').toLowerCase()} and start again at full. Everything you finish earns XP, even in the glass themes. You just only see it here.</p></Card>}
-    <Card title="Reminders" i={3}><label class="switch"><input type="checkbox" checked={remind} onChange={toggleRemind} /><span><b>Remind me at the set time</b><small>Works while ACRION OS is open.</small></span></label></Card>
+    <Card title="Reminders" i={3}><label class="switch"><input type="checkbox" checked={remind} onChange={toggleRemind} /><span><b>Remind me at the set time</b><small>{window.acrion ? 'Also for events, 10 minutes before, and bills, the day before.' : 'Works here while ACRION OS is open.'}</small></span></label>{window.acrion?.settings ? <DeskSettings /> : null}<PhoneFile /></Card>
+    <Calendars />
     <Card title="Money" i={4}><label class="lab" for="cur">Currency</label><select id="cur" value={g.profile?.currency || 'EUR'} onChange={(e) => act.profile({ currency: e.currentTarget.value })}>{['EUR', 'GBP', 'USD', 'CAD', 'AUD', 'NGN', 'INR', 'JPY', 'PLN', 'BRL', 'ZAR'].map((c) => <option key={c}>{c}</option>)}</select></Card>
     <Card title="Backup" i={5}><p>Save a copy of everything, or bring one back in.</p><div class="row"><Btn icon={PREVIEW ? Copy : Download} onClick={backup}>{PREVIEW ? 'Copy backup' : 'Save backup'}</Btn><Btn icon={Upload} onClick={() => imp.current.click()}>Restore backup</Btn></div><input ref={imp} type="file" accept=".json,application/json" hidden onChange={async (e) => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; if (f) try { toast(`Restored ${act.import(await f.text())} items.`); } catch (x) { toast(x instanceof SyntaxError ? 'That file isn’t an ACRION OS backup.' : x.message); } }} /></Card>
   </div></>;
+}
+
+function DeskSettings() { // PC only
+  const [v, setV] = useState(null); useEffect(() => { window.acrion.settings().then(setV); }, []); if (!v) return null;
+  const Row = ({ k, t, s }) => <label class="switch"><input type="checkbox" checked={!!v[k]} onChange={(e) => window.acrion.settings({ [k]: e.currentTarget.checked }).then(setV)} /><span><b>{t}</b><small>{s}</small></span></label>;
+  return <><Row k="tray" t="Keep running when I close the window" s="It sits by the clock so reminders still arrive." /><Row k="login" t="Start with Windows" s="Opens quietly in the background." /><Row k="shortcut" t="Quick add from anywhere" s={v.shortcutFailed ? 'Another app is using Ctrl + Shift + Space, so this can’t work right now.' : 'Press Ctrl + Shift + Space.'} /></>;
+}
+function PhoneFile() {
+  const { g, today, toast, PREVIEW } = useApp();
+  const make = async () => { const { writeCalendar } = await import('../ics.js'); const l = [...g.task.filter((t) => t.time && !t.paused && (t.type === 'habit' || (t.date >= today && !g.logOf(t, t.date)))).map((t) => { let date = t.type === 'habit' ? today : t.date; if (t.type === 'habit' && t.days?.length) while (!t.days.includes(weekday(date))) date = addDays(date, 1); return { id: t.id, title: t.title, date, time: t.time, days: t.type === 'habit' ? t.days || [] : null }; }), ...g.event.filter((e) => e.date >= today && (!e.ext || e.ext === 'bill') && !/ paid$/.test(e.title)).map((e) => ({ id: e.id, title: e.title, date: e.date, time: e.time, alarm: 10 }))];
+    if (!l.length) return toast('Give something a time first.'); const f = new File([writeCalendar(l)], 'acrion-reminders.ics', { type: 'text/calendar' }), a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(`${l.length} reminders ready. Open the file on your phone and add them all.`); };
+  return PREVIEW ? null : <><Btn icon={Smartphone} onClick={make}>Send reminders to my phone’s calendar</Btn><p class="help">Makes a file your phone’s calendar can open, with alerts that work when ACRION OS is closed. Do it again after you change things.</p></>;
+}
+function Calendars() {
+  const { g, toast, act } = useApp(), [url, setUrl] = useState(''), [busy, setBusy] = useState(false), f = useRef(), desk = !!window.acrion?.fetchCalendar;
+  const run = async (fn) => { setBusy(true); try { const r = await fn(); if (r) toast(r); setUrl(''); } catch (e) { toast(e.message); } setBusy(false); };
+  return <Card title="Calendars" i={4}>{g.cal.length > 0 && <ul class="past">{g.cal.map((c) => <li key={c.id}><span><CalendarDays size={15} /></span><b>{c.name}<small>{c.events?.length || 0} events, updated {relDay(keyOf(new Date(c.fresh)))}</small></b>{calendars.has(c.id) && <IconBtn icon={RefreshCw} label={`Refresh ${c.name}`} disabled={busy} onClick={() => run(async () => { await calendars.refresh(c.id); return `${c.name} is up to date`; })} />}<IconBtn icon={Trash2} label={`Remove ${c.name}`} onClick={() => { calendars.forget(c.id); act.remove(c); }} /></li>)}</ul>}
+    {desk ? <><label class="lab" for="calurl">Add by link</label><div class="capline"><input id="calurl" type="url" placeholder="https://calendar.google.com/…/basic.ics" value={url} onInput={(e) => setUrl(e.currentTarget.value)} /><Btn kind="main" icon={Link2} disabled={!url.trim() || busy} onClick={() => run(async () => `${await calendars.add(url)} added`)}>Add</Btn></div><p class="help">In Google Calendar on a computer: Settings, your calendar, Integrate calendar, then copy “Secret address in iCal format”. It updates every 15 minutes. Treat the link like a password.</p></> : <p>Add a live calendar link in the Windows app. With Google sign-in on, its events show up here too.</p>}
+    <div class="row"><Btn icon={Upload} disabled={busy} onClick={() => f.current.click()}>Import a calendar file</Btn></div><input ref={f} type="file" accept=".ics,text/calendar" hidden onChange={(e) => { const x = e.currentTarget.files[0]; e.currentTarget.value = ''; if (x) run(async () => `${await calendars.file(x)} added`); }} /></Card>;
 }

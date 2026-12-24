@@ -1,7 +1,7 @@
 name: Windows app
 # Builds the installer on every push to main. Push a tag like v1.0.1 to publish it under Releases.
 on:
-  push: { branches: [main, acrion-os], tags: ['v*'] }
+  push: { branches: [main], tags: ['v*'] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:

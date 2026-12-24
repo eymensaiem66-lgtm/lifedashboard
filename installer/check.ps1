@@ -12,8 +12,13 @@ if ((Get-Content "$out\result.txt") -ne 'installed') { throw 'Install failed.' }
 foreach ($f in "$dir\ACRION OS.exe", "$dir\Uninstall ACRION OS.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\ACRION OS.lnk", "$([Environment]::GetFolderPath('Desktop'))\ACRION OS.lnk") { if (-not (Test-Path $f)) { throw "Missing: $f" } }
 Start-Process "$dir\ACRION OS.exe"; Start-Sleep 12; $n = @(Get-Process 'ACRION OS' -ErrorAction SilentlyContinue).Count; Shot 'app'; "App processes: $n"; if (-not $n) { throw 'The app did not stay open.' }
 foreach ($f in 'setup-40', 'setup-104', 'setup-142', 'setup-185', 'app') { Look $f }
+# The quick-add shortcut, from another window
+[Windows.Forms.SendKeys]::SendWait('^+ '); Start-Sleep 4; Shot 'quickadd'; Look 'quickadd'; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+# Closing the window should leave it running by the clock
+$m = Get-Process 'ACRION OS' | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1; [void]$m.CloseMainWindow(); Start-Sleep 3; if (-not @(Get-Process 'ACRION OS' -ErrorAction SilentlyContinue).Count) { throw 'It quit instead of moving to the tray.' }; if (-not (Test-Path "$env:APPDATA\ACRION OS\settings.json")) { throw 'The tray notice was not recorded, so the window may not have closed.' }
+"Tray: still running after the window closed"
 # Update over the top while it's running, then remove it
-$p = Start-Process $setup '/S' -PassThru; if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "Silent update failed: $($p.ExitCode)" }; if (@(Get-Process 'ACRION OS' -ErrorAction SilentlyContinue).Count) { throw 'The old copy was still running after the update.' }
+$t = Get-Date; $p = Start-Process $setup '/S' -PassThru; if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "Silent update failed: $($p.ExitCode)" }; if (@(Get-Process 'ACRION OS' -ErrorAction SilentlyContinue).Count) { throw 'The old copy was still running after the update.' }
 Start-Process "$dir\Uninstall ACRION OS.exe" '/S' -Wait; Start-Sleep 8
 if (Test-Path $dir) { throw 'Uninstall left the app behind.' }; if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ACRION OS') { throw 'Uninstall left its registry entry.' }
 if (-not (Test-Path "$env:APPDATA\ACRION OS\Local Storage")) { throw 'Saved data should survive an uninstall.' }

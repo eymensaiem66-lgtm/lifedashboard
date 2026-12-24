@@ -20,9 +20,9 @@ const DAYS = [[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], 
 const useUnit = () => useApp().g.profile?.unit || 'kg';
 
 export function BodyMap({ sessions, size = 104 }) {
-  const loads = sumLoads(sessions), top = topMuscles(loads, 5), { family } = useApp();
+  const loads = sumLoads(sessions), top = topMuscles(loads, 5), { theme } = useApp();
   const colors = [1, 2, 3, 4, 5].map((i) => `var(--h${i})`), data = heatmapData(heatLevels(loads));
-  return <div class="bodymap"><div role="img" aria-label={top.length ? `Most worked: ${top.map((t) => `${t.label} ${t.share}%`).join(', ')}` : 'No muscles worked yet'}>{['anterior', 'posterior'].map((t) => <Body key={t + family} type={t} data={data} highlightedColors={colors} bodyColor="var(--h0)" style={{ width: `${size}px`, height: `${size * 2}px`, padding: '0' }} />)}</div>
+  return <div class="bodymap"><div role="img" aria-label={top.length ? `Most worked: ${top.map((t) => `${t.label} ${t.share}%`).join(', ')}` : 'No muscles worked yet'}>{['anterior', 'posterior'].map((t) => <Body key={t + theme} type={t} data={data} highlightedColors={colors} bodyColor="var(--h0)" style={{ width: `${size}px`, height: `${size * 2}px`, padding: '0' }} />)}</div>
     {top.length ? <ul>{top.map((t) => <li key={t.key}><span>{t.label}</span><b>{t.share}%</b></li>)}</ul> : <p>Log a workout and the muscles you trained light up.</p>}</div>;
 }
 
