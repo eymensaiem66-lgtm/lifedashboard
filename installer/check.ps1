@@ -12,10 +12,18 @@ if ((Get-Content "$out\result.txt") -ne 'installed') { throw 'Install failed.' }
 foreach ($f in "$dir\ACRION OS.exe", "$dir\Uninstall ACRION OS.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\ACRION OS.lnk", "$([Environment]::GetFolderPath('Desktop'))\ACRION OS.lnk") { if (-not (Test-Path $f)) { throw "Missing: $f" } }
 Start-Process "$dir\ACRION OS.exe"; Start-Sleep 12; $n = @(Get-Process 'ACRION OS' -ErrorAction SilentlyContinue).Count; Shot 'app'; "App processes: $n"; if (-not $n) { throw 'The app did not stay open.' }
 foreach ($f in 'setup-40', 'setup-104', 'setup-142', 'setup-185', 'app') { Look $f }
+# Find our windows by name, because the app has two
+Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,string t);[DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);}'
+function Seen($t) { $h = [W]::FindWindow('Chrome_WidgetWin_1', $t); ($h -ne [IntPtr]::Zero) -and [W]::IsWindowVisible($h) }
+if (-not (Seen 'ACRION OS')) { throw 'The main window was not found.' }
 # The quick-add shortcut, from another window
-[Windows.Forms.SendKeys]::SendWait('^+ '); Start-Sleep 4; Shot 'quickadd'; Look 'quickadd'; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+[Windows.Forms.SendKeys]::SendWait('^+ '); Start-Sleep 4; Shot 'quickadd'; if (-not (Seen 'Quick add')) { throw 'The shortcut did not open quick add.' }
+[Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; "Quick add: opened by the shortcut, closed by Escape: $(-not (Seen 'Quick add'))"
 # Closing the window should leave it running by the clock
-$m = Get-Process 'ACRION OS' | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1; [void]$m.CloseMainWindow(); Start-Sleep 3; if (-not @(Get-Process 'ACRION OS' -ErrorAction SilentlyContinue).Count) { throw 'It quit instead of moving to the tray.' }; if (-not (Test-Path "$env:APPDATA\ACRION OS\settings.json")) { throw 'The tray notice was not recorded, so the window may not have closed.' }
+[void][W]::PostMessage([W]::FindWindow('Chrome_WidgetWin_1', 'ACRION OS'), 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 3
+if (-not @(Get-Process 'ACRION OS' -ErrorAction SilentlyContinue).Count) { throw 'It quit instead of moving to the tray.' }; if (Seen 'ACRION OS') { throw 'The window did not close.' }
+if (-not (Test-Path "$env:APPDATA\ACRION OS\settings.json")) { throw 'The tray notice was not recorded.' }
+Start-Process "$dir\ACRION OS.exe"; Start-Sleep 3; if (-not (Seen 'ACRION OS')) { throw 'Opening it again did not bring the window back.' }
 "Tray: still running after the window closed"
 # Update over the top while it's running, then remove it
 $t = Get-Date; $p = Start-Process $setup '/S' -PassThru; if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "Silent update failed: $($p.ExitCode)" }; if (@(Get-Process 'ACRION OS' -ErrorAction SilentlyContinue).Count) { throw 'The old copy was still running after the update.' }
