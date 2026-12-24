@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-preview/
+release/
+electron/auth/
+.DS_Store
+*.log

@@ -1,0 +1,12 @@
+import { render } from 'preact';
+import '@fontsource-variable/geist';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import '@fontsource/chakra-petch/latin-400.css';
+import '@fontsource/chakra-petch/latin-600.css';
+import '@fontsource/chakra-petch/latin-700.css';
+import './styles/base.css';
+import './styles/glass.css';
+import './styles/rpg.css';
+import { App } from './app.jsx';
+render(<App />, document.getElementById('app'));
+if (!__PREVIEW__ && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

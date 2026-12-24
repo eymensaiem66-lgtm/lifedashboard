@@ -1,0 +1,194 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { LayoutDashboard, ListChecks, CalendarDays, Target, Swords, UserRound, Store as Shop, HeartPulse, Wallet, Settings as Cog, Plus, Search, PanelLeft, Ellipsis, Zap, Heart, Coins, X, Cloud, CloudOff, RefreshCw } from 'lucide-preact';
+import { Store, uid, pref } from './store.js';
+import { derive, outcome, logId, DIFF, STATS, BOSS_SIZE } from './game.js';
+import { todayKey, hhmm } from './dates.js';
+import { wordsFor, familyOf, THEMES } from './words.js';
+import { Room, Tide, Logo, BOSSES } from './art.jsx';
+import { startSync } from './sync.js';
+import baked from './firebase-config.js';
+import { media } from './media.js';
+import { Ctx, cx, Editor, IconBtn, Btn, Avatar, Modal } from './ui.jsx';
+import { Dashboard } from './pages/dashboard.jsx';
+import { Tasks, Calendar, Goals } from './pages/plan.jsx';
+import { Challenges, Hero, Rewards } from './pages/play.jsx';
+import { Wellbeing, Money, Settings } from './pages/life.jsx';
+import { Welcome } from './pages/welcome.jsx';
+
+const store = new Store(pref.get('scope', 'guest'));
+const PREVIEW = __PREVIEW__;
+const PAGES = [
+  ['home', LayoutDashboard, Dashboard], ['tasks', ListChecks, Tasks], ['calendar', CalendarDays, Calendar], ['goals', Target, Goals],
+  ['boss', Swords, Challenges], ['hero', UserRound, Hero], ['shop', Shop, Rewards], ['logs', HeartPulse, Wellbeing], ['money', Wallet, Money], ['settings', Cog, Settings],
+];
+const GROUPS = [['Plan', ['home', 'tasks', 'calendar', 'goals']], ['Play', ['boss', 'hero', 'shop']], ['Life', ['logs', 'money']]];
+const pageFromHash = () => PAGES.find(([k]) => '#' + k === location.hash.replace('#system', '#settings'))?.[0] || 'home';
+
+export function App() {
+  const [, bump] = useState(0);
+  useEffect(() => store.subscribe(() => bump((n) => n + 1)), []);
+  const [today, setToday] = useState(todayKey);
+  const [page, setPage] = useState(pageFromHash);
+  const [theme, setThemeState] = useState(() => pref.get('theme', 'ember'));
+  const [slim, setSlim] = useState(() => pref.get('slim', false));
+  const [toasts, setToasts] = useState([]);
+  const [editing, setEditing] = useState(null);
+  const [finding, setFinding] = useState(false), [more, setMore] = useState(false);
+  const [cloudState, setCloudState] = useState({ status: 'off' });
+  const [bg, setBg] = useState(null);
+  const cloud = useRef(null), stopSync = useRef(null), main = useRef();
+  const family = familyOf(theme), w = useMemo(() => wordsFor(family), [family]);
+  const g = useMemo(() => derive(store.items, today), [store.items, today]);
+  const gr = useRef(g); gr.current = g;
+
+  const go = useCallback((p) => { setPage(p); setMore(false); try { history.replaceState(null, '', '#' + (p === 'settings' ? 'system' : p)); } catch { /* sandboxed */ } main.current?.scrollTo(0, 0); }, []);
+  useEffect(() => { const f = () => setPage(pageFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const toast = useCallback((text, o = {}) => { const id = uid(); setToasts((t) => [...t.slice(-1), { id, text, ...o }]); setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), o.big ? 5000 : 4200); }, []);
+  const setTheme = useCallback((t) => { setThemeState(t); pref.set('theme', t); }, []);
+  useEffect(() => { const r = document.documentElement; r.dataset.skin = theme; r.dataset.family = family; document.querySelector('meta[name=theme-color]')?.setAttribute('content', { ember: '#7d4b38', tide: '#0c6f86', neon: '#0c0a1f' }[theme]); }, [theme]);
+  const loadBg = useCallback(async () => { const b = await media.get('bg:' + theme); setBg((old) => { if (old) URL.revokeObjectURL(old); return b ? URL.createObjectURL(b) : null; }); }, [theme]);
+  useEffect(() => { loadBg(); }, [loadBg]);
+
+  // Clock: roll over at midnight and send reminders
+  useEffect(() => {
+    const told = new Set(); let last = Date.now();
+    const tick = () => {
+      const now = Date.now(), t = todayKey(); setToday(t);
+      if (pref.get('remind', false)) for (const k of [...gr.current.agenda(t), ...gr.current.event.filter((e) => e.date === t)]) {
+        if (!k.time || told.has(k.id + t) || (k.k === 'task' && gr.current.logOf(k, t))) continue;
+        const [h, m] = k.time.split(':').map(Number), due = new Date().setHours(h, m, 0, 0);
+        if (due > last - 1000 && due <= now) { told.add(k.id + t); toast(`${k.time}  ${k.title}`); try { new Notification('LifeDeck', { body: `${k.time}  ${k.title}` }); } catch { /* not allowed here */ } }
+      }
+      last = now;
+    };
+    const i = setInterval(tick, 15000); addEventListener('focus', tick); return () => { clearInterval(i); removeEventListener('focus', tick); };
+  }, []);
+
+  // Cheer for level-ups and finished challenges
+  const seen = useRef(null);
+  useEffect(() => {
+    const beaten = g.bosses.filter((b) => b.beaten).length, was = seen.current;
+    if (was && was.scope === store.scope && was.live) {
+      if (g.level > was.level) toast(`${w('levelUp')}! You’re now level ${g.level}.`, { big: true });
+      if (beaten > was.beaten) { const b = g.bosses.filter((x) => x.beaten).sort((a, c) => c.beatenAt - a.beatenAt)[0]; toast(`${b.name}: ${w('beaten').toLowerCase()}! +${b.coins} ${w('coins').toLowerCase()}`, { big: true }); }
+      if (g.knockouts > was.knockouts) toast(`${w('hp')} hit zero. You’re back to full, but it cost 20 ${w('coins').toLowerCase()}.`, { big: true });
+    }
+    seen.current = { level: g.level, beaten, knockouts: g.knockouts, scope: store.scope, live: true };
+  }, [g]);
+  useEffect(() => { if (store.saveFailed) toast('This device could not save your last change. Export a backup from Settings.'); }, [store.saveFailed]);
+
+  // Cloud
+  const config = PREVIEW ? null : baked || pref.get('firebase');
+  const boot = useCallback(async () => {
+    const cfg = baked || pref.get('firebase'); if (PREVIEW || !cfg || cloud.current) return;
+    setCloudState({ status: 'connecting' });
+    try {
+      const { connect } = await import('./cloud.js');
+      cloud.current = connect(cfg, (user) => {
+        stopSync.current?.(); stopSync.current = null; seen.current = null;
+        if (user) {
+          store.open(user.uid); pref.set('scope', user.uid);
+          const who = { name: user.displayName, email: user.email };
+          stopSync.current = startSync(store, cloud.current.backend(user.uid), (status, message) => setCloudState({ status, message, user: who }));
+        } else { if (store.scope !== 'guest') { store.open('guest'); pref.set('scope', 'guest'); } setCloudState({ status: 'out' }); }
+      });
+    } catch (e) { setCloudState({ status: 'error', message: e.message }); }
+  }, []);
+  useEffect(() => { boot(); return () => stopSync.current?.(); }, []);
+  const signIn = async () => { try { await cloud.current.signIn(); } catch (e) { const c = e.code || ''; if (!/popup-closed|cancelled/.test(c)) toast(c === 'auth/unauthorized-domain' ? 'Add this site’s address to Authorized domains in Firebase, then try again.' : c === 'auth/operation-not-allowed' ? 'Turn on Google as a sign-in method in Firebase first.' : `Sign-in didn’t work: ${e.message}`); } };
+  const signOut = async () => { const s = store.scope, clean = !store.dirty.size; await cloud.current.signOut(); if (clean) store.forget(s); toast(clean ? 'Signed out. Your data is safe in your account.' : 'Signed out. Some changes hadn’t synced, so they’re kept on this device until you sign back in.'); };
+
+  // Everything the pages can do
+  const act = useMemo(() => ({
+    put: (o) => store.put({ id: uid(), at: Date.now(), ...o }), patch: (id, f) => store.patch(id, f),
+    toggle(t, date) {
+      const g = gr.current, l = g.logOf(t, date);
+      if (l) { store.del(l.id); return; }
+      const o = outcome(g, t, date, 'done'); store.put(o);
+      toast(`${w('toastDone')}: +${o.xp} XP, +${o.coins} ${w('coins').toLowerCase()}${o.tired ? `. Low ${w('energy').toLowerCase()}, so half XP` : ''}`, { undo: () => store.del(o.id) });
+    },
+    fail(t, date) { const o = outcome(gr.current, t, date, 'fail'); store.put(o); toast(`${w('toastFail')}${gr.current.profile?.gentle ? '' : `: −${o.hurt} ${w('hp').toLowerCase()}`}`, { undo: () => store.del(o.id) }); },
+    remove(o) { store.del(o.id); toast(`Deleted “${o.title || o.name || 'entry'}”`, { undo: () => store.put(o) }); },
+    buy(r) { const b = { id: uid(), k: 'buy', at: Date.now(), name: r.name, cost: r.cost, reward: r.id }; store.put(b); toast(`Enjoy: ${r.name}`, { undo: () => store.del(b.id) }); },
+    profile: (f) => store.put({ ...(store.items.profile || {}), id: 'profile', k: 'profile', d: undefined, ...f }),
+    vital(date, f) { const id = 'vital:' + date, o = store.items[id]; store.put({ ...(o && !o.d ? o : {}), id, k: 'vital', date, d: undefined, ...f }); },
+    export: () => store.export(), import: (t) => store.import(t),
+    setFirebase(c) { pref.set('firebase', c); if (cloud.current || !c) location.reload(); else boot(); },
+  }), [w]);
+  const edit = useCallback((kind, value = {}) => setEditing({ kind, value }), []);
+
+  useEffect(() => {
+    const f = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setFinding(true); }
+      else if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector('.veil')) { e.preventDefault(); edit('task'); }
+    }; addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  }, []);
+
+  const app = { g, w, today, page, go, theme, family, setTheme, act, edit, toast, cloud: cloudState, config, PREVIEW, signIn, signOut, loadBg, bg, find: () => setFinding(true), agendaToday: g.agenda(today) };
+  const [, , Page] = PAGES.find(([k]) => k === page);
+  const icon = (k) => PAGES.find(([p]) => p === k)[1];
+  const navBtn = (k, I = icon(k)) => <button type="button" key={k} class="nav" aria-current={page === k ? 'page' : undefined} title={slim ? w(k) : undefined} onClick={() => go(k)}><I size={18} /><span>{w(k)}</span>{k === 'tasks' && app.agendaToday.some((t) => !g.logOf(t, today)) && <em>{app.agendaToday.filter((t) => !g.logOf(t, today)).length}</em>}</button>;
+  const C = cloudState.status === 'error' || cloudState.status === 'offline' ? CloudOff : cloudState.status === 'saving' || cloudState.status === 'connecting' ? RefreshCw : Cloud;
+
+  return <Ctx.Provider value={app}>
+    <div class="backdrop" aria-hidden="true">{bg ? <img src={bg} alt="" /> : theme === 'ember' ? <Room /> : theme === 'tide' ? <Tide /> : <div class="wardbg" />}</div>
+    <div class={cx('shell', slim && 'slim')}>
+      <aside class="side">
+        <div class="brand"><Logo /><b>LifeDeck</b><IconBtn icon={PanelLeft} label={slim ? 'Expand menu' : 'Collapse menu'} onClick={() => { setSlim(!slim); pref.set('slim', !slim); }} /></div>
+        <nav aria-label="Main">{GROUPS.map(([t, ks]) => <div key={t}><h3>{t}</h3>{ks.map((k) => navBtn(k))}</div>)}</nav>
+        <span class="grow" />{navBtn('settings')}
+        <button type="button" class="me" onClick={() => go('hero')} aria-label={w('hero')}><Avatar size={36} /><span><b>{g.profile?.name || 'You'}</b><small>{w('level')} {g.level}, {g.into}/{g.need} XP</small></span></button>
+      </aside>
+      <main ref={main} id="main">
+        <div class="top">
+          <button type="button" class="find" onClick={() => setFinding(true)}><Search size={16} /><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
+          <div class="vitals"><span title={w('hp')}><Heart size={15} />{g.hp}<span class="sr">{w('hp')}</span></span><span title={w('energy')}><Zap size={15} />{g.energy}<span class="sr">{w('energy')}</span></span><span title={w('coins')}><Coins size={15} />{g.coins.toLocaleString()}<span class="sr">{w('coins')}</span></span></div>
+          {cloudState.user && <button type="button" class={cx('cloud', cloudState.status)} onClick={() => go('settings')} title={cloudState.message || cloudState.status} aria-label={`Sync: ${cloudState.status}`}><C size={16} /></button>}
+          <Btn kind="main add" icon={Plus} onClick={() => edit('task')}>{w('newTask')}</Btn>
+        </div>
+        <div class="page" key={page + family}><Page /></div>
+      </main>
+      <div class="tabbar" role="navigation" aria-label="Main">{['home', 'tasks'].map((k) => navBtn(k))}<button type="button" class="fab" aria-label={w('newTask')} onClick={() => edit('task')}><Plus size={24} /></button>{navBtn('hero')}<button type="button" class="nav" aria-current={!['home', 'tasks', 'hero'].includes(page) ? 'page' : undefined} onClick={() => setMore(true)}><Ellipsis size={18} /><span>More</span></button></div>
+    </div>
+    {more && <Modal title="Go to" onClose={() => setMore(false)}><div class="moregrid">{PAGES.filter(([k]) => !['home', 'tasks', 'hero'].includes(k)).map(([k, I]) => <button type="button" key={k} onClick={() => go(k)}><I size={22} />{w(k)}</button>)}</div></Modal>}
+    {finding && <Finder onClose={() => setFinding(false)} app={app} />}
+    {editing && <Edit {...editing} app={app} onClose={() => setEditing(null)} />}
+    {!g.profile && cloudState.status !== 'connecting' && <Welcome />}
+    <div class="toasts" role="status">{toasts.map((t) => <div key={t.id} class={cx('toast', t.big && 'big')}><span>{t.text}</span>{t.undo && <button type="button" onClick={() => { t.undo(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>Undo</button>}<IconBtn icon={X} label="Dismiss" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} /></div>)}</div>
+    <div class="iris" aria-hidden="true" />
+  </Ctx.Provider>;
+}
+
+function Finder({ onClose, app }) {
+  const [q, setQ] = useState(''), [at, setAt] = useState(0); const { g, w, go, edit } = app, s = q.trim().toLowerCase();
+  const list = [
+    ...PAGES.map(([k, I]) => ({ t: w(k), sub: 'Page', I, f: () => go(k), alt: k })), { t: w('newTask'), sub: 'Create', I: Plus, f: () => edit('task') },
+    ...THEMES.map((t) => ({ t: `Theme: ${t.name}`, sub: 'Look', I: Cog, f: () => app.setTheme(t.id) })),
+    ...(s ? [...g.task.map((t) => ({ t: t.title, sub: t.type === 'habit' ? w('habit') : w('Task'), I: ListChecks, f: () => edit('task', t) })), ...g.goal.map((t) => ({ t: t.title, sub: w('goals'), I: Target, f: () => go('goals') })), ...g.reward.map((t) => ({ t: t.name, sub: w('shop'), I: Shop, f: () => go('shop') })), ...g.event.map((t) => ({ t: t.title, sub: t.date, I: CalendarDays, f: () => edit('event', t) }))] : []),
+  ].filter((x) => !s || (x.t + ' ' + (x.alt || '')).toLowerCase().includes(s)).slice(0, 9);
+  const run = (x) => { onClose(); x?.f(); };
+  return <Modal title="Search" onClose={onClose}><input class="finder" data-first placeholder="Type a page, task or goal" aria-label="Search" value={q} onInput={(e) => { setQ(e.currentTarget.value); setAt(0); }} onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt(Math.min(list.length - 1, at + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(Math.max(0, at - 1)); } if (e.key === 'Enter') run(list[at]); }} />
+    <div class="found">{list.map((x, i) => <button type="button" key={x.t + i} class={i === at ? 'on' : ''} onPointerEnter={() => setAt(i)} onClick={() => run(x)}><x.I size={17} /><b>{x.t}</b><small>{x.sub}</small></button>)}{!list.length && <p class="nodata2">Nothing matches “{q}”.</p>}</div></Modal>;
+}
+
+function Edit({ kind, value, app, onClose }) {
+  const { g, w, act, today } = app, old = value.id ? value : null;
+  const name = (n) => old ? `Edit ${n}` : `New ${n}`;
+  const S = {
+    task: () => ({ n: w('task'), init: { type: 'once', diff: 'medium', stat: 'mind', date: today, time: '', days: [], goal: '', notes: '', title: '' }, fields: [
+      { key: 'title', label: 'Name', required: true, hint: 'e.g. 20 minute walk' },
+      ...(old ? [] : [{ key: 'type', label: 'Type', type: 'choice', options: [['once', w('once')], ['habit', w('habit') + ' (repeats)']] }]),
+      { key: 'date', label: 'Date', type: 'date', required: true, half: true, show: (v) => v.type === 'once' }, { key: 'days', label: 'Repeats on', type: 'days', show: (v) => v.type === 'habit', help: 'Leave empty for every day.' }, { key: 'time', label: 'Time (optional)', type: 'time', half: true },
+      { key: 'diff', label: 'Difficulty', type: 'choice', options: Object.entries(DIFF).map(([k, d]) => [k, `${d.label}, ${d.xp} XP`]) },
+      { key: 'stat', label: 'Builds', type: 'select', half: true, options: STATS.map((s) => [s, w(s)]) }, { key: 'goal', label: `Part of a ${w('goal')}`, type: 'select', half: true, options: [['', 'None'], ...g.goal.map((x) => [x.id, x.title])] },
+      { key: 'notes', label: 'Notes', type: 'area' }], extra: { k: 'task', created: old?.created || today } }),
+    goal: () => ({ n: w('goal'), init: { title: '', why: '', due: '', steps: [] }, fields: [{ key: 'title', label: 'Name', required: true, hint: 'e.g. Run a 10K' }, { key: 'why', label: 'Why it matters', type: 'area' }, { key: 'due', label: 'Target date (optional)', type: 'date' }], extra: { k: 'goal' } }),
+    event: () => ({ n: 'event', init: { title: '', date: today, time: '' }, fields: [{ key: 'title', label: 'Name', required: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }, { key: 'time', label: 'Time (optional)', type: 'time', half: true }], extra: { k: 'event' } }),
+    reward: () => ({ n: w('reward'), init: { name: '', cost: 50 }, fields: [{ key: 'name', label: 'Name', required: true, hint: 'e.g. Takeaway night' }, { key: 'cost', label: `Price in ${w('coins').toLowerCase()}`, type: 'number', required: true, min: 1, max: 100000, help: `A medium ${w('task')} earns ${DIFF.medium.coins}.` }], extra: { k: 'reward' } }),
+    boss: () => ({ n: w('Boss').toLowerCase(), init: { art: '0', name: '', size: 'small' }, fields: [{ key: 'art', label: 'What are you up against?', type: 'select', options: BOSSES.map((b, i) => [String(i), b.name]) }, { key: 'name', label: 'Your own name for it (optional)' }, { key: 'size', label: 'Size', type: 'choice', options: Object.entries(BOSS_SIZE).map(([k, b]) => [k, `${k[0].toUpperCase() + k.slice(1)}, ${b.hp} XP`]), help: 'All XP you earn counts towards it. Bigger ones pay more.' }], extra: { k: 'boss' } }),
+    money: () => ({ n: 'entry', init: { dir: 'out', amount: '', cat: 'Food', note: '', date: today }, fields: [{ key: 'dir', label: 'Type', type: 'choice', options: [['out', 'Spent'], ['in', 'Received']] }, { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0.01, max: 1e8, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }, { key: 'cat', label: 'Category', type: 'select', half: true, options: ['Food', 'Home', 'Transport', 'Fun', 'Health', 'Study', 'Shopping', 'Pay', 'Gift', 'Other'].map((x) => [x, x]) }, { key: 'note', label: 'Note', half: true }], extra: { k: 'money' } }),
+    workout: () => ({ n: 'workout', init: { what: '', mins: 30, date: today }, fields: [{ key: 'what', label: 'What did you do?', required: true, hint: 'e.g. Gym, run, football' }, { key: 'mins', label: 'Minutes', type: 'number', required: true, min: 1, max: 1440, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }], extra: { k: 'workout' } }),
+  }[kind]();
+  return <Editor title={name(S.n)} fields={S.fields} value={{ ...S.init, ...value }} onClose={onClose} saveLabel={old ? 'Save' : 'Add'} onDelete={old && (() => act.remove(old))}
+    onSave={(v) => { if (kind === 'boss') { const b = BOSSES[+v.art]; v = { ...v, art: +v.art, name: v.name || b.name, line: b.line, ...BOSS_SIZE[v.size] }; } act.put({ ...v, ...S.extra }); }} />;
+}
