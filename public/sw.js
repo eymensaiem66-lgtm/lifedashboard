@@ -1,5 +1,5 @@
 // Lets the web version open offline. Pages come from the network first; hashed files never change, so they come from the cache.
-const C = 'lifedeck-1';
+const C = 'acrion-1';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.addAll(['./', './manifest.webmanifest', './icon-192.png']))); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

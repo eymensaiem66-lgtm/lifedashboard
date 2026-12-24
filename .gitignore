@@ -5,3 +5,4 @@ release/
 electron/auth/
 .DS_Store
 *.log
+check/

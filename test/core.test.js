@@ -75,8 +75,8 @@ test('failed saves are kept and retried', async () => {
 test('first sign-in brings guest data without overwriting the account', async () => {
   const c = cloud(); const pc = new Store('U'); let s = go(pc, c); pc.put({ id: 'profile', k: 'profile', name: 'Account' }); await wait(20); s();
   const g = new Store('guest'); g.put({ id: 'profile', k: 'profile', name: 'Guest' }, { id: 'n', k: 'task', title: 'mine' });
-  delete box['lifedeck.data.U']; const ph = new Store('U'); s = go(ph, c); await wait(30);
-  assert.equal(ph.items.profile.name, 'Account'); assert.equal(ph.items.n.title, 'mine'); assert.ok(c.docs.n); assert.equal(box['lifedeck.data.guest'], undefined); s();
+  delete box['acrion.data.U']; const ph = new Store('U'); s = go(ph, c); await wait(30);
+  assert.equal(ph.items.profile.name, 'Account'); assert.equal(ph.items.n.title, 'mine'); assert.ok(c.docs.n); assert.equal(box['acrion.data.guest'], undefined); s();
 });
 test('backup round-trip and bad files', () => {
   const a = new Store('E'); a.put({ id: 'q', k: 'goal', title: 'g' }); const b = new Store('F'); assert.equal(b.import(a.export()), 1); assert.equal(b.items.q.title, 'g');

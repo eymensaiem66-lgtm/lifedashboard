@@ -9,8 +9,8 @@ export function connect(config, onUser) {
   onAuthStateChanged(auth, onUser);
   return {
     async signIn() {
-      if (window.lifedeck?.googleSignIn) { // desktop: happens in the normal browser
-        const t = await window.lifedeck.googleSignIn(config);
+      if (window.acrion?.googleSignIn) { // desktop: happens in the normal browser
+        const t = await window.acrion.googleSignIn(config);
         await signInWithCredential(auth, GoogleAuthProvider.credential(t.idToken || null, t.accessToken || null));
       } else await signInWithPopup(auth, new GoogleAuthProvider());
     },

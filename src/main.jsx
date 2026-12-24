@@ -4,6 +4,7 @@ import '@fontsource/instrument-serif/latin-400-italic.css';
 import '@fontsource/chakra-petch/latin-400.css';
 import '@fontsource/chakra-petch/latin-600.css';
 import '@fontsource/chakra-petch/latin-700.css';
+import '@fontsource/michroma/latin-400.css';
 import './styles/base.css';
 import './styles/glass.css';
 import './styles/rpg.css';

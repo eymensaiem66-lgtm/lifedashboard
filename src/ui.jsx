@@ -68,11 +68,11 @@ export function Menu({ items, label }) {
   return <div class="menu" ref={ref}><IconBtn icon={EllipsisVertical} label={label} aria-expanded={open} onClick={() => set(!open)} />{open && <div class="pop">{items.filter(Boolean).map(([I, t, f]) => <button type="button" key={t} onClick={() => { set(false); f(); }}><I size={16} />{t}</button>)}</div>}</div>;
 }
 export function TaskRow({ task: t, date }) {
-  const { g, w, act, edit, today } = useApp(); const log = g.logOf(t, date), D = DIFF[t.diff] || DIFF.medium, S = STAT_ICON[t.stat] || Sparkles, late = t.type === 'once' && !log && t.date < today, soon = date > today;
+  const { g, w, act, edit, today, rpg } = useApp(); const log = g.logOf(t, date), D = DIFF[t.diff] || DIFF.medium, S = STAT_ICON[t.stat] || Sparkles, late = t.type === 'once' && !log && t.date < today, soon = date > today;
   return <li class={cx('task', log && log.type, late && 'late')}>
     <button type="button" class="tick" disabled={soon} aria-pressed={log?.type === 'done'} aria-label={log ? `Undo ${t.title}` : `Finish ${t.title}`} onClick={(e) => act.toggle(t, date, e)}>{log?.type === 'fail' ? <X size={16} /> : <Check size={16} />}</button>
     <button type="button" class="body" onClick={() => edit('task', t)}><b>{t.title}</b><span><em class="area"><S size={13} />{w(t.stat)}</em>{t.time && <em><Clock size={13} />{t.time}</em>}{t.type === 'habit' && g.streaks[t.id] > 0 && <em class="flame"><Flame size={13} />{g.streaks[t.id]}</em>}{t.type === 'once' && t.date !== date && <em class={late ? 'warn' : ''}>{late ? `Due ${relDay(t.date).toLowerCase()}` : relDay(t.date)}</em>}{t.type === 'habit' && t.paused && <em>Paused</em>}{log?.type === 'fail' && <em class="warn">{w('failed')}</em>}</span></button>
-    <span class="worth">{log?.type === 'done' ? `+${log.xp}` : D.xp} XP<small><Zap size={11} />{D.energy}</small></span>
+    {rpg && <span class="worth">{log?.type === 'done' ? `+${log.xp}` : D.xp} XP<small><Zap size={11} />{D.energy}</small></span>}
     <Menu label={`More for ${t.title}`} items={[[Pencil, 'Edit', () => edit('task', t)], log ? [Undo2, 'Undo', () => act.toggle(t, date)] : !soon && [Skull, w('fail'), () => act.fail(t, date)], t.type === 'habit' && (t.paused ? [Play, 'Resume', () => act.patch(t.id, { paused: false })] : [Pause, 'Pause', () => act.patch(t.id, { paused: true })]), [Trash2, 'Delete', () => act.remove(t)]]} />
   </li>;
 }

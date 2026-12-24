@@ -9,7 +9,7 @@ export function Welcome() {
   const go = (e) => { e.preventDefault();
     const at = Date.now(); START.filter(([id]) => on.includes(id)).forEach(([id, title, stat, diff], i) => act.put({ id: 'starter-' + id, k: 'task', type: 'habit', title, stat, diff, days: [], time: '', created: today, at: at + i }));
     PRIZES.forEach(([id, n, cost]) => act.put({ id: 'starter-' + id, k: 'reward', name: n, cost })); act.profile({ name: name.trim() || 'You', at }); };
-  return <div class="veil"><form class="modal wide welcome" role="dialog" aria-modal="true" aria-label="Welcome" onSubmit={go}><header><h2>Welcome to LifeDeck</h2></header>
+  return <div class="veil"><form class="modal wide welcome" role="dialog" aria-modal="true" aria-label="Welcome" onSubmit={go}><header><h2>Welcome to ACRION OS</h2></header>
     {config && !cloud.user && <div class="row"><Btn icon={LogIn} onClick={signIn}>I already have an account</Btn></div>}
     <div class="field"><label for="wn">What should we call you?</label><input id="wn" autoFocus maxLength={40} value={name} onInput={(e) => setName(e.currentTarget.value)} /></div>
     <div class="field"><span class="lab">Pick a look</span><ThemePicker /></div>

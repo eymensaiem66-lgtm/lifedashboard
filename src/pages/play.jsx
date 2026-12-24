@@ -2,7 +2,7 @@ import { useRef } from 'preact/hooks';
 import { Plus, Swords, Trophy, Coins, Gift, Trash2, Pencil, Upload, Flame, ListChecks, Star } from 'lucide-preact';
 import { useApp, Card, Btn, Empty, Menu, Meter, Avatar, STAT_ICON, Editor, cx } from '../ui.jsx';
 import { Radar, Roll, colorOf } from '../charts.jsx';
-import { BossArt, Portrait, AVATARS } from '../art.jsx';
+import { BossArt, Portrait, AVATARS, KanjiText } from '../art.jsx';
 import { STATS, levelFrom } from '../game.js';
 import { keyOf, relDay } from '../dates.js';
 import { avatarFrom } from '../media.js';
@@ -12,7 +12,7 @@ import { useState } from 'preact/hooks';
 export function Challenges() {
   const { g, w, edit, act, today, agendaToday } = useApp(); const b = g.boss, won = g.bosses.filter((x) => x.beaten).reverse(), queue = g.bosses.filter((x) => !x.beaten && x !== b);
   return <><Title sub={`Every XP you earn counts as ${w('dmg')}.`} action={<Btn icon={Plus} onClick={() => edit('boss')}>{w('startBoss')}</Btn>}>{w('boss')}</Title>
-    {b ? <Card class="arena" key={b.id}><BossArt n={b.art} hurt={b.taken / b.hp} /><div class="foe"><h2>{b.name}</h2><p class="quote">{b.line}</p><Meter kind="boss" value={b.left} max={b.hp} label={w('hp')} text={`${b.left} / ${b.hp} left`} /><p>Beat it for <b>{b.coins} {w('coins').toLowerCase()}</b>. {((n) => n ? `${n} ${w(n === 1 ? 'task' : 'tasks').toLowerCase()} left today to hit it with.` : `Nothing left today. Add a ${w('task')} to keep hitting it.`)(agendaToday.filter((t) => !g.logOf(t, today)).length)}</p>
+    {b ? <Card class="arena" key={b.id}><KanjiText t="警告" down class="warnjp" /><BossArt n={b.art} hurt={b.taken / b.hp} /><div class="foe"><h2>{b.name}</h2><p class="quote">{b.line}</p><Meter kind="boss" value={b.left} max={b.hp} label={w('hp')} text={`${b.left} / ${b.hp} left`} /><p>Beat it for <b>{b.coins} {w('coins').toLowerCase()}</b>. {((n) => n ? `${n} ${w(n === 1 ? 'task' : 'tasks').toLowerCase()} left today to hit it with.` : `Nothing left today. Add a ${w('task')} to keep hitting it.`)(agendaToday.filter((t) => !g.logOf(t, today)).length)}</p>
       <h3>Recent hits</h3><ul class="hits">{g.done.filter((l) => l.boss === b.id).slice(-5).reverse().map((l) => <li key={l.id}><b>−{l.xp}</b>{l.title}<small>{relDay(l.date, today)}</small></li>)}{!b.taken && <li>No hits yet. Finish a {w('task')} to land the first.</li>}</ul><div class="row"><Btn kind="ghost" icon={Trash2} onClick={() => act.remove(b)}>Give up</Btn></div></div></Card>
       : <Card><Empty icon={Swords} title={w('noboss')}><p>Name the thing that holds you back, then beat it by getting things done.</p><Btn kind="main" onClick={() => edit('boss')}>{w('startBoss')}</Btn></Empty></Card>}
     {queue.length > 0 && <Card title="Up next"><ul class="past">{queue.map((x) => <li key={x.id}><span><Swords size={15} /></span><b>{x.name}</b><small>{x.hp} XP</small><Menu label={`More for ${x.name}`} items={[[Trash2, 'Delete', () => act.remove(x)]]} /></li>)}</ul></Card>}

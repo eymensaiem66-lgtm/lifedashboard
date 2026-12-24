@@ -1,4 +1,6 @@
 // Original artwork, drawn in code so the app needs no image files.
+import GLYPHS from './glyphs.js';
+import logo from './assets/logo.png';
 const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 export function Room() { // Glass Ember: a sunlit room, out of focus
@@ -46,64 +48,72 @@ function blocks(seed, n, base, lo, hi, w, fill, lit, chance) {
   }
   return out;
 }
-const Sign = ({ x, y, c, d, h = 96 }) => <g><rect x={x} y={y} width="34" height={h} rx="3" fill="#0b0820" stroke={c} stroke-width="2.5" /><rect x={x - 12} y={y - 12} width="58" height={h + 24} fill={c} opacity=".13" /><path d={d} transform={`translate(${x + 7} ${y + 12})`} stroke={c} stroke-width="3" fill="none" stroke-linecap="square" /></g>;
+
+// Japanese lettering drawn from outlines, so no Japanese font has to ship with the app
+export const Kanji = ({ t, x = 0, y = 0, size = 40, down, gap = 1.08, ...r }) => <g transform={`translate(${x} ${y}) scale(${size / 100})`} {...r}>{[...t].map((c, i) => <path key={i} d={GLYPHS[c]} transform={down ? (c === 'ー' ? `translate(12 ${i * 100 * gap}) rotate(90 50 50)` : `translate(0 ${i * 100 * gap})`) : `translate(${i * 100 * gap} 0)`} />)}</g>;
+export const KanjiText = ({ t, down, class: c }) => { const n = [...t].length * 108; return <svg class={c} viewBox={down ? `0 0 100 ${n}` : `0 0 ${n} 100`} aria-hidden="true" fill="currentColor"><Kanji t={t} size={100} down={down} /></svg>; };
+// ENMA: a split mask with a slit eye. Original to this app.
+const MARK = 'M46 8 14 24 6 54l16 30 24 12V66L28 52l18-6zM54 8l32 16 8 30-16 30-24 12V66l18-14-18-6zM50 50l7 9-7 9-7-9z';
+export const EnmaMark = ({ class: c }) => <svg class={c} viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path d={MARK} /></svg>;
+export const Barcode = ({ class: c }) => <svg class={c} viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true" fill="currentColor">{(() => { const r = rng(91), o = []; for (let x = 0; x < 118;) { const w = 1 + Math.floor(r() * 3.4); o.push(<rect key={x} x={x} width={w} height="24" />); x += w + 1 + Math.floor(r() * 3); } return o; })()}</svg>;
+
 let cityCache;
-export function City() { // Neon Ward: rooftop over a rainy city, with a lone figure
-  cityCache ??= <svg class="city" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+export function City() { // ENMA headquarters: a black tower over a wet street, one figure at the gate
+  if (cityCache) return cityCache;
+  const slabs = [[430, 196, 74, .55], [505, 128, 70, .8], [576, 62, 128, 1], [705, 120, 66, .8], [772, 208, 82, .55]];
+  const r = rng(4242), slits = [];
+  for (const [x, y, w] of slabs) for (let k = 0; k < 9; k++) { const h = 20 + r() * 80, sy = y + 24 + r() * (400 - y - 110); slits.push(<rect key={x + '-' + k} x={x + 8 + Math.floor(r() * (w - 16) / 9) * 9} y={sy} width="2" height={h} fill="#ff2b2b" opacity={.18 + r() * .55} />); }
+  return cityCache = <svg class="city" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0c0a26" /><stop offset=".5" stop-color="#3a1a63" /><stop offset=".82" stop-color="#c13a86" /><stop offset="1" stop-color="#ff9a76" /></linearGradient>
-      <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e0469a" stop-opacity="0" /><stop offset="1" stop-color="#e0469a" stop-opacity=".45" /></linearGradient>
-      <radialGradient id="moon"><stop offset=".6" stop-color="#ffe6d8" /><stop offset="1" stop-color="#ffb3a6" /></radialGradient>
+      <radialGradient id="cs" cx=".53" cy=".8" r=".75"><stop stop-color="#7a0d10" /><stop offset=".38" stop-color="#2a080a" /><stop offset="1" stop-color="#060304" /></radialGradient>
+      <linearGradient id="ct" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#1d1516" /><stop offset=".3" stop-color="#0d090a" /><stop offset="1" stop-color="#050304" /></linearGradient>
+      <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff2b2b" stop-opacity="0" /><stop offset="1" stop-color="#ff2b2b" stop-opacity=".75" /></linearGradient>
+      <linearGradient id="cw" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5a0c0e" /><stop offset="1" stop-color="#080404" /></linearGradient>
+      <filter id="cb" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9" /></filter><filter id="cr" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.5 5" /></filter>
     </defs>
-    <rect width="1200" height="520" fill="url(#sky)" />
-    <circle cx="790" cy="190" r="150" fill="#ff8fb0" opacity=".14" /><circle cx="790" cy="190" r="112" fill="url(#moon)" />
-    <path d="M640 224h190M700 246h210M675 165h90" stroke="#a63a86" stroke-width="7" stroke-linecap="round" opacity=".55" />
-    <g>{blocks(77, 20, 440, 120, 260, 62, '#4b2272', ['#ff9ac2', '#ffd29a'], .16)}</g>
-    <rect y="250" width="1200" height="200" fill="url(#fog)" />
-    <g>{blocks(1312, 15, 480, 110, 290, 88, '#231045', ['#58e1ff', '#ff6fb5', '#ffd36b'], .26)}</g>
-    <Sign x={214} y={228} c="#4fe3ff" d="M0 0h20M10 0v18M0 18h20M0 32h20v16H0zM0 60h20M0 72h20" />
-    <Sign x={560} y={170} c="#ff5fae" d="M0 0h20v14H0zM10 14v14M0 28h20M2 42l16 16M18 42 2 58" h={82} />
-    <Sign x={1064} y={214} c="#ffd34d" d="M0 6h20M10 0v22M2 22h16M0 36h20M4 48v14h12V48M10 62v14" h={104} />
-    <path d="M330 120q210 70 430 10t460 40" stroke="#120930" stroke-width="3" fill="none" /><path d="M-10 160q240 60 520 0" stroke="#120930" stroke-width="2" fill="none" />
-    <path d="M0 520v-62h1200v62z" fill="#0b0720" /><path d="M0 458h1200" stroke="#ff5fae" stroke-width="2" opacity=".7" />
-    <path d="M60 458v-46h86v46zM76 412v-14h54v14zM1010 458v-34h120v34z" fill="#0b0720" />
-    {/* figure seen from behind, coat and hair in the wind */}
-    <g transform="translate(712 206)">
-      <path d="M-4 252 6 150q2-44 34-54h28q34 8 38 54l6 40q40 26 62 14-14 26-50 24l-16-6-4 30H70l-8-46-10 46z" fill="#0d0822" />
-      <path d="M22 252h26l6-60 10 60h26l-4-80H26z" fill="#070414" />
-      <path d="M38 96q-4-14 2-22h28q6 10 2 22l-14 8z" fill="#150c30" />
-      <path d="M22 54q-6-44 32-48 36-2 36 36l24 2-20 10 26 12-30 2 14 18-28-10q-12 12-34 6L20 92l6-16-22 4 16-14-16-10z" fill="#1a1040" />
-      <path d="M88 24q8 12 6 26l22-4-18 12 22 14-28-2" fill="none" stroke="#ff7dbb" stroke-width="2.5" />
-      <path d="M40 98q-28 8-32 52L-2 250M68 98q32 8 36 52l6 40q40 26 62 14" fill="none" stroke="#ff7dbb" stroke-width="2.5" />
-      <path d="M54 118v60M40 132l14 12 14-12" stroke="#4fe3ff" stroke-width="3" fill="none" />
+    <rect width="1200" height="520" fill="url(#cs)" />
+    <g transform="translate(490 -22) scale(3)"><path d={MARK} fill="#ff2b2b" opacity=".35" filter="url(#cb)" /><path d={MARK} fill="#c81a1c" /></g>
+    <g opacity=".85">{blocks(77, 15, 430, 60, 190, 84, '#120a0b', ['#ff3a30', '#7a1516'], .1)}</g>
+    <path d="M0 330q300-40 640-10t560-20v140H0z" fill="#3a0a0c" opacity=".55" filter="url(#cb)" />
+    {slabs.map(([x, y, w, o]) => <g key={x}><path d={`M${x} 430V${y + 22}l14-22h${w - 28}l14 22v408z`} fill="url(#ct)" /><path d={`M${x} 430V${y + 22}l14-22h${w - 28}l14 22v408`} fill="none" stroke="#ff2b2b" stroke-opacity={.3 * o} stroke-width="1.5" />{[.28, .5, .72].map((k) => <path key={k} d={`M${x + w * k} ${y + 8}V430`} stroke="#000" stroke-width="3" />)}</g>)}
+    {slits}
+    <rect x="616" y="96" width="48" height="196" fill="#070405" stroke="#ff2b2b" stroke-width="1.5" /><Kanji t="閻魔重工" x={625} y={108} size={30} gap={1.45} down fill="#ff3a30" />
+    <path d="M430 330h424v100H430z" fill="url(#cg)" /><path d="M590 430v-54l16-16h68l16 16v54z" fill="#ffd9cf" opacity=".9" filter="url(#cb)" /><path d="M598 430v-48l12-12h60l12 12v48z" fill="#ff5a48" />
+    <rect y="424" width="1200" height="96" fill="url(#cw)" /><path d="M0 424h1200" stroke="#ff5a48" stroke-width="2.5" />
+    <g filter="url(#cr)" opacity=".7"><path d="M604 428h72l14 92H590z" fill="#ff6a55" opacity=".75" />{[90, 250, 880, 1040].map((x) => <rect key={x} x={x} y="432" width="110" height="44" fill="#ff2b2b" opacity=".5" />)}</g>
+    {[70, 230, 860, 1020].map((x) => <g key={x}><path d={`M${x} 398h150l-8 26H${x + 8}z`} fill="#ff2b2b" /><Kanji t="立入禁止" x={x + 29} y={401} size={21} fill="#160203" /></g>)}
+    {[52, 222, 390, 842, 1012, 1180].map((x) => <path key={x} d={`M${x - 7} 432v-44l7-7 7 7v44z`} fill="#0b0708" stroke="#4a1214" />)}
+    <g transform="translate(724 262) scale(.78)">
+      <path d="M-4 252 6 150q2-44 34-54h28q34 8 38 54l6 40q40 26 62 14-14 26-50 24l-16-6-4 30H70l-8-46-10 46z" fill="#080506" /><path d="M38 96q-4-14 2-22h28q6 10 2 22l-14 8z" fill="#0d0809" />
+      <path d="M22 54q-6-44 32-48 36-2 36 36l24 2-20 10 26 12-30 2 14 18-28-10q-12 12-34 6L20 92l6-16-22 4 16-14-16-10z" fill="#110a0b" />
+      <path d="M22 54q-6-44 32-48M40 98q-28 8-32 52L-2 250M20 92l6-16-22 4 16-14-16-10 18-2" fill="none" stroke="#ff4a3d" stroke-width="3" /><path d="M54 118v60M40 132l14 12 14-12" stroke="#ff4a3d" stroke-width="3" fill="none" />
     </g>
   </svg>;
-  return cityCache;
 }
 
 const HAIR = [
-  { hair: '#e94f9b', shade: '#a92a78', visor: '#54e4ff', coat: '#2a2358', skin: '#ffd9c7' },
-  { hair: '#58d9ee', shade: '#2a8fb8', visor: '#ffd84d', coat: '#4a1f4f', skin: '#e2a47f' },
-  { hair: '#f3efff', shade: '#b5a6e6', visor: '#ff5fae', coat: '#1f3350', skin: '#a9694c' },
-  { hair: '#3a2f6b', shade: '#231b48', visor: '#7dffb8', coat: '#5a2438', skin: '#ffe2d2' },
+  { hair: '#c9262b', shade: '#7c1418', visor: '#ffe3d8', coat: '#1c1315', skin: '#f0cdbd' },
+  { hair: '#ece3dc', shade: '#a8958e', visor: '#ff2b2b', coat: '#2a1013', skin: '#d8a083' },
+  { hair: '#2b2224', shade: '#120c0d', visor: '#ff3a30', coat: '#3a1417', skin: '#9c6248' },
+  { hair: '#6b5a58', shade: '#3d3231', visor: '#ffb02e', coat: '#171112', skin: '#f3d8ca' },
 ];
 export const AVATARS = HAIR.length;
 export function Portrait({ n = 0 }) {
   const c = HAIR[n % HAIR.length], long = n % 2 === 1;
   return <svg viewBox="0 0 200 200" class="portrait" aria-hidden="true">
-    <defs><linearGradient id={'pb' + n} x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5a2a8f" /><stop offset="1" stop-color="#170e3a" /></linearGradient></defs>
+    <defs><linearGradient id={'pb' + n} x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5c1013" /><stop offset="1" stop-color="#0c0607" /></linearGradient></defs>
     <rect width="200" height="200" fill={`url(#pb${n})`} /><path d="M0 150 200 60v26L0 176z" fill={c.visor} opacity=".2" />
     {long && <path d="M46 92q-18 60-10 108h128q10-50-10-108z" fill={c.shade} />}
     <path d="M20 200q6-42 56-50h48q50 8 56 50z" fill={c.coat} />
     <path d="M82 128h36v26l-18 16-18-16z" fill={c.skin} /><path d="M82 140q18 16 36 0v8l-18 16-18-16z" fill="#000" opacity=".18" />
     <path d="M58 74q0-34 42-34t42 34q2 34-14 50-14 16-28 20-14-4-28-20-16-16-14-50z" fill={c.skin} />
     <path d="M96 122q6 4 12 0" stroke="#7a2f3c" stroke-width="2.6" fill="none" stroke-linecap="round" /><path d="m101 106-3 6h4" stroke="#000" stroke-opacity=".3" stroke-width="2" fill="none" />
-    <path d="M52 84h96l-6 18q-20 4-34 0l-8-6-8 6q-16 4-34 0z" fill="#120b2c" /><path d="M58 88h84l-4 10q-18 3-30 0l-8-6-8 6q-14 3-30 0z" fill={c.visor} /><path d="m66 89 14 0-8 10h-6zM112 89h8l-6 10h-6z" fill="#fff" opacity=".75" />
+    <path d="M52 84h96l-6 18q-20 4-34 0l-8-6-8 6q-16 4-34 0z" fill="#0a0506" /><path d="M58 88h84l-4 10q-18 3-30 0l-8-6-8 6q-14 3-30 0z" fill={c.visor} /><path d="m66 89 14 0-8 10h-6zM112 89h8l-6 10h-6z" fill="#fff" opacity=".75" />
     <path d="M46 98q-10-66 54-72 62 2 56 70l-10-22-4 12-14-26-6 20-18-26-8 28-16-20-6 24-12-12-6 24z" fill={c.hair} />
     <path d="M100 26q-60 0-54 72l4-6q0-46 50-66zM128 36l22-14-8 22 20-4-14 18z" fill={c.shade} />
     <path d="M62 52q16-18 38-18" stroke="#fff" stroke-width="4" fill="none" opacity=".5" stroke-linecap="round" />
-    <path d="M62 152 74 200M138 152l-12 48" stroke={c.visor} stroke-width="3" /><path d="M64 150q36 26 72 0l8 14q-44 30-88 0z" fill="#120b2c" />
-    <circle cx="149" cy="104" r="7" fill="#120b2c" stroke={c.visor} stroke-width="3" />
+    <path d="M62 152 74 200M138 152l-12 48" stroke={c.visor} stroke-width="3" /><path d="M64 150q36 26 72 0l8 14q-44 30-88 0z" fill="#0a0506" />
+    <circle cx="149" cy="104" r="7" fill="#0a0506" stroke={c.visor} stroke-width="3" />
   </svg>;
 }
 
@@ -114,16 +124,16 @@ export const BOSSES = [
   { name: 'Burnout', line: '“Rest is for people who finished.”' },
 ];
 export function BossArt({ n = 0, hurt = 0 }) {
-  const c = ['#ff4f6d', '#4fe3ff', '#ffd34d', '#ff8a3d'][n % 4];
+  const c = ['#ff2b2b', '#f1e4dc', '#ffb02e', '#ff6a3d'][n % 4];
   const horns = ['M52 70Q20 40 34 6q18 34 50 42zM148 70q32-30 18-64-18 34-50 42z', 'M60 56 40 14l36 28zM140 56l20-42-36 28zM100 42 92 4h16z', 'M50 80Q4 76 10 30q18 28 52 26zM150 80q46-4 40-50-18 28-52 26z', 'M56 60Q60 26 44 2q34 14 38 44zM100 46Q86 22 100 0q14 22 0 46zM144 60q-4-34 12-58-34 14-38 44z'][n % 4];
   const eyes = ['M58 92l34 12-6 14-26-6zM142 92l-34 12 6 14 26-6z', 'M56 92h34v18H56zM110 92h34v18h-34z', 'M100 76a16 12 0 1 0 .1 0zM68 104a11 8 0 1 0 .1 0zM132 104a11 8 0 1 0 .1 0z', 'M56 100l18-14 18 20-18 10zM144 100l-18-14-18 20 18 10z'][n % 4];
   return <svg viewBox="0 0 200 200" class="bossart" aria-hidden="true">
     <circle cx="100" cy="104" r="86" fill={c} opacity=".12" /><circle cx="100" cy="104" r="96" fill="none" stroke={c} stroke-opacity=".35" stroke-dasharray="3 9" stroke-width="3" />
-    <path d={horns} fill="#1a1036" stroke={c} stroke-width="3" stroke-linejoin="round" />
-    <path d="M46 74q54-42 108 0l6 44-22 48-38 24-38-24-22-48z" fill="#1a1036" stroke={c} stroke-width="3.5" stroke-linejoin="round" />
+    <path d={horns} fill="#120a0b" stroke={c} stroke-width="3" stroke-linejoin="round" />
+    <path d="M46 74q54-42 108 0l6 44-22 48-38 24-38-24-22-48z" fill="#120a0b" stroke={c} stroke-width="3.5" stroke-linejoin="round" />
     <path d="M100 48v28M72 62l10 18M128 62l-10 18" stroke={c} stroke-width="3" opacity=".6" /><path d={eyes} fill={c} />
     <path d="M62 138h76l-10 26-28 14-28-14z" fill="#07040f" stroke={c} stroke-width="2.5" /><path d="m66 139 8 13 8-13 9 13 9-13 9 13 9-13 8 13 8-13z" fill={c} />
     {hurt > .33 && <path d="m128 56-10 24 14 10-12 26" stroke="#fff" stroke-width="3" fill="none" />}{hurt > .66 && <path d="m64 120 16 12-6 18 14 12" stroke="#fff" stroke-width="3" fill="none" />}
   </svg>;
 }
-export const Logo = () => <svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><rect x="10" y="20" width="32" height="34" rx="8" fill="currentColor" opacity=".38" transform="rotate(-10 26 37)" /><rect x="21" y="10" width="34" height="40" rx="9" fill="currentColor" /><path d="m30 30 6 7 11-14" fill="none" stroke="var(--logo-ink)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /></svg>;
+export const Logo = () => <img src={logo} class="logo" alt="" />;
