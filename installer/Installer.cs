@@ -41,8 +41,10 @@ static class App {
   public static void Close(string dir) {
     string root = dir.TrimEnd('\\') + "\\"; var l = new List<Process>();
     foreach (Process p in Process.GetProcesses()) { try { if (p.Id != Process.GetCurrentProcess().Id && p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase)) l.Add(p); } catch { } }
-    foreach (Process p in l) try { p.CloseMainWindow(); } catch { }
-    DateTime until = DateTime.Now.AddSeconds(5); foreach (Process p in l) try { int ms = (int)(until - DateTime.Now).TotalMilliseconds; if (!p.WaitForExit(Math.Max(1, ms))) { p.Kill(); p.WaitForExit(3000); } } catch { }
+    if (l.Count == 0) return; string exe = Path.Combine(dir, Exe); // closing the window only hides it in the tray, so ask the app to quit
+    if (File.Exists(exe)) try { Process.Start(new ProcessStartInfo(exe, "--quit") { UseShellExecute = false }); } catch { }
+    foreach (Process p in l) try { if (!File.Exists(exe)) p.CloseMainWindow(); } catch { }
+    DateTime until = DateTime.Now.AddSeconds(7); foreach (Process p in l) try { int ms = (int)(until - DateTime.Now).TotalMilliseconds; if (!p.WaitForExit(Math.Max(1, ms))) { p.Kill(); p.WaitForExit(3000); } } catch { }
   }
   public static void Wipe(string dir) { for (int i = 0; ; i++) try { if (Directory.Exists(dir)) Directory.Delete(dir, true); return; } catch (Exception) { if (i > 14) throw; Thread.Sleep(300); } }
   static void Link(string at) {

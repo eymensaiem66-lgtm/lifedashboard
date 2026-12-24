@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { LayoutDashboard, ListChecks, CalendarDays, Target, Swords, UserRound, Store as Shop, HeartPulse, Wallet, Settings as Cog, Plus, Search, PanelLeft, Ellipsis, Zap, Heart, Coins, X, Cloud, CloudOff, RefreshCw, Dumbbell, DoorOpen } from 'lucide-preact';
+import { LayoutDashboard, ListChecks, CalendarDays, Target, Swords, UserRound, Store as Shop, HeartPulse, Wallet, Settings as Cog, Plus, Search, PanelLeft, Ellipsis, Zap, Heart, Coins, X, Cloud, CloudOff, RefreshCw, Dumbbell, DoorOpen, CalendarCheck, Star } from 'lucide-preact';
 import { Store, uid, pref } from './store.js';
 import { readForge } from './fitness/import.js';
 import { GROUPS as MUSCLES } from './fitness/library.js';
 import { derive, outcome, workoutOutcome, logId, DIFF, STATS, BOSS_SIZE } from './game.js';
-import { todayKey, hhmm } from './dates.js';
-import { wordsFor, familyOf, THEMES } from './words.js';
-import { Room, Tide, Logo, BOSSES, KanjiText } from './art.jsx';
+import { todayKey, parseKey } from './dates.js';
+import { wordsFor, wordSet, cssOf, familyOf, THEMES } from './words.js';
+import { parseLine } from './capture.js';
+import { payment, autoDue, CYCLES } from './bills.js';
+import { remindersBetween } from './reminders.js';
+import { calendars } from './calendars.js';
+import { CaptureBox } from './pages/capture.jsx';
+import { Review } from './pages/review.jsx';
+import { Money } from './pages/money.jsx';
+import { Room, Tide, Logo, BOSSES, KanjiText, CoastSky } from './art.jsx';
 import { startSync } from './sync.js';
 import baked from './firebase-config.js';
 import { media } from './media.js';
@@ -14,17 +21,17 @@ import { Ctx, cx, Editor, IconBtn, Btn, Avatar, Modal } from './ui.jsx';
 import { Dashboard } from './pages/dashboard.jsx';
 import { Tasks, Calendar, Goals } from './pages/plan.jsx';
 import { Challenges, Hero, Rewards } from './pages/play.jsx';
-import { Wellbeing, Money, Settings } from './pages/life.jsx';
+import { Wellbeing, Settings } from './pages/life.jsx';
 import { Fitness } from './pages/fitness.jsx';
 import { Welcome } from './pages/welcome.jsx';
 
 const store = new Store(pref.get('scope', 'guest'));
 const PREVIEW = __PREVIEW__;
 const PAGES = [
-  ['home', LayoutDashboard, Dashboard], ['tasks', ListChecks, Tasks], ['calendar', CalendarDays, Calendar], ['goals', Target, Goals],
+  ['home', LayoutDashboard, Dashboard], ['tasks', ListChecks, Tasks], ['calendar', CalendarDays, Calendar], ['goals', Target, Goals], ['review', CalendarCheck, Review],
   ['boss', Swords, Challenges], ['hero', UserRound, Hero], ['shop', Shop, Rewards], ['fitness', Dumbbell, Fitness], ['logs', HeartPulse, Wellbeing], ['money', Wallet, Money], ['settings', Cog, Settings],
 ];
-const GROUPS = [['Plan', ['home', 'tasks', 'calendar', 'goals']], ['Play', ['boss', 'hero', 'shop']], ['Life', ['fitness', 'logs', 'money']]];
+const GROUPS = [['Plan', ['home', 'tasks', 'calendar', 'goals', 'review']], ['Play', ['boss', 'hero', 'shop']], ['Life', ['fitness', 'logs', 'money']]];
 const RPG_ONLY = ['boss', 'hero', 'shop']; // XP, rewards and everything built on them live on the RPG side only
 const savedTheme = () => { const t = pref.get('theme', 'ember'); return THEMES.some((x) => x.id === t) ? t : t === 'neon' ? 'corp' : 'ember'; };
 const pageFromHash = () => PAGES.find(([k]) => '#' + k === location.hash.replace('#system', '#settings'))?.[0] || 'home';
@@ -37,37 +44,41 @@ export function App() {
   const [theme, setThemeState] = useState(savedTheme);
   const [slim, setSlim] = useState(() => pref.get('slim', false));
   const [toasts, setToasts] = useState([]);
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState(null), [adding, setAdding] = useState(() => location.hash === '#add');
   const [finding, setFinding] = useState(false), [more, setMore] = useState(false);
   const [cloudState, setCloudState] = useState({ status: 'off' });
   const [bg, setBg] = useState(null);
   const cloud = useRef(null), stopSync = useRef(null), main = useRef();
-  const family = familyOf(theme), rpg = family === 'rpg', page = !rpg && RPG_ONLY.includes(wanted) ? 'home' : wanted, shown = (k) => rpg || !RPG_ONLY.includes(k), w = useMemo(() => wordsFor(family), [family]);
+  const family = familyOf(theme), rpg = family === 'rpg', page = !rpg && RPG_ONLY.includes(wanted) ? 'home' : wanted, shown = (k) => rpg || !RPG_ONLY.includes(k), css = cssOf(theme), set = wordSet(theme), w = useMemo(() => wordsFor(set), [set]);
   const g = useMemo(() => derive(store.items, today), [store.items, today]);
   const gr = useRef(g); gr.current = g;
 
   const go = useCallback((p) => { setPage(p); setMore(false); try { history.replaceState(null, '', '#' + (p === 'settings' ? 'system' : p)); } catch { /* sandboxed */ } main.current?.scrollTo(0, 0); }, []);
-  useEffect(() => { const f = () => setPage(pageFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => { if (location.hash === '#add') setAdding(true); else setPage(pageFromHash()); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const toast = useCallback((text, o = {}) => { const id = uid(); setToasts((t) => [...t.slice(-1), { id, text, ...o }]); setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), o.big ? 5000 : 4200); }, []);
-  const setTheme = useCallback((t) => { setThemeState(t); pref.set('theme', t); if (familyOf(t) === 'glass') pref.set('glass', t); }, []);
-  useEffect(() => { const r = document.documentElement; r.dataset.skin = theme; r.dataset.family = family; document.querySelector('meta[name=theme-color]')?.setAttribute('content', { ember: '#7d4b38', tide: '#0c6f86', corp: '#070405' }[theme]); }, [theme]);
+  const setTheme = useCallback((t) => { setThemeState(t); pref.set('theme', t); pref.set(familyOf(t) === 'glass' ? 'glass' : 'game', t); }, []);
+  useEffect(() => { const r = document.documentElement; r.dataset.skin = theme; r.dataset.family = css; document.querySelector('meta[name=theme-color]')?.setAttribute('content', { ember: '#7d4b38', tide: '#0c6f86', corp: '#070405', coast: '#2b1142' }[theme]); }, [theme]);
   const loadBg = useCallback(async () => { const b = await media.get('bg:' + theme) || (theme === 'corp' ? await media.get('bg:neon') : null); setBg((old) => { if (old) URL.revokeObjectURL(old); return b ? URL.createObjectURL(b) : null; }); }, [theme]);
   useEffect(() => { loadBg(); }, [loadBg]);
 
-  // Clock: roll over at midnight and send reminders
+  // Clock: roll over at midnight and send reminders. On PC this keeps running in the tray.
   useEffect(() => {
-    const told = new Set(); let last = Date.now();
+    let last = Math.max(pref.get('ticked', 0), Date.now() - 30 * 60000); // catch up on up to half an hour
     const tick = () => {
       const now = Date.now(), t = todayKey(); setToday(t);
-      if (pref.get('remind', false)) for (const k of [...gr.current.agenda(t), ...gr.current.event.filter((e) => e.date === t)]) {
-        if (!k.time || told.has(k.id + t) || (k.k === 'task' && gr.current.logOf(k, t))) continue;
-        const [h, m] = k.time.split(':').map(Number), due = new Date().setHours(h, m, 0, 0);
-        if (due > last - 1000 && due <= now) { told.add(k.id + t); toast(`${k.time}  ${k.title}`); try { new Notification('ACRION OS', { body: `${k.time}  ${k.title}` }); } catch { /* not allowed here */ } }
+      if (pref.get('remind', false)) for (const r of remindersBetween(gr.current, t, last, now)) {
+        const text = [r.title, r.body].filter(Boolean).join(', '); toast(text);
+        try { const n = new Notification(r.title, { body: r.body, tag: r.key }); n.onclick = () => { window.acrion?.show?.(); window.focus(); go(r.page); n.close(); }; } catch { /* not allowed here */ }
       }
-      last = now;
+      last = now; pref.set('ticked', now);
     };
     const i = setInterval(tick, 15000); addEventListener('focus', tick); return () => { clearInterval(i); removeEventListener('focus', tick); };
   }, []);
+  // Bills paid automatically become spending on their due date
+  useEffect(() => { const l = autoDue(g.bill, today, g.isPaid).slice(0, 60).flatMap(([b, d]) => payment(b, d, parseKey(d).getTime() + 432e5)); if (l.length) store.put(...l); }, [g.bill.map((b) => b.u).join(), today]);
+  // Outside calendars, and lines typed into the PC quick-add window
+  useEffect(() => calendars.start(store), []);
+  const latest = useRef(); useEffect(() => window.acrion?.onCapture?.((text) => { const p = parseLine(text, todayKey()); if (p) latest.current.capture(p); }), []);
 
   // Cheer for level-ups and finished challenges
   const seen = useRef(null);
@@ -131,50 +142,60 @@ export function App() {
     },
     profile: (f) => store.put({ ...(store.items.profile || {}), id: 'profile', k: 'profile', d: undefined, ...f }),
     vital(date, f) { const id = 'vital:' + date, o = store.items[id]; store.put({ ...(o && !o.d ? o : {}), id, k: 'vital', date, d: undefined, ...f }); },
+    capture(p) {
+      const v = p.value, id = uid(), at = Date.now(), undo = { undo: () => store.del(id) };
+      if (p.kind === 'sleep') { this.vital(v.date, { sleep: v.sleep }); return toast(`Sleep saved: ${v.sleep} hours`); }
+      if (p.kind === 'note') { const o = store.items['vital:' + v.date]; this.vital(v.date, { note: [o && !o.d ? o.note : '', v.note].filter(Boolean).join('\n') }); return toast('Added to your journal'); }
+      store.put({ id, k: p.kind, at, ...(p.kind === 'task' ? { goal: '', notes: '', created: todayKey() } : {}), ...v }); toast(`Added: ${v.title || v.what || v.note || v.cat}`, undo);
+    },
+    pay(b, due) { const l = payment(b, due, Date.now()); store.put(...l); toast(`${b.name} marked as paid`, { undo: () => l.forEach((x) => store.del(x.id)) }); },
+    unpay(b, due) { payment(b, due, 0).forEach((x) => store.del(x.id)); },
     export: () => store.export(), import: (t) => store.import(t),
     setFirebase(c) { pref.set('firebase', c); if (cloud.current || !c) location.reload(); else boot(); },
   }), [w, rpg]);
-  const edit = useCallback((kind, value = {}) => setEditing({ kind, value }), []);
+  latest.current = act;
+  const edit = useCallback((kind, value = {}) => { if (value.ext === 'bill') { pref.set('money-tab', 'bills'); go('money'); } else if (value.ext) toast(`${value.title}${value.where ? `, ${value.where}` : ''}. This comes from ${value.ext}, so change it there.`); else setEditing({ kind, value }); }, []);
 
   useEffect(() => {
     const f = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setFinding(true); }
-      else if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector('.veil')) { e.preventDefault(); edit('task'); }
+      else if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector('.veil')) { e.preventDefault(); setAdding(true); }
     }; addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, []);
 
-  const app = { rpg, g, w, today, page, go, theme, family, setTheme, act, edit, toast, cloud: cloudState, config, PREVIEW, signIn, signOut, loadBg, bg, find: () => setFinding(true), agendaToday: g.agenda(today) };
+  const app = { rpg, css, set, g, w, today, page, go, theme, family, setTheme, act, edit, toast, cloud: cloudState, config, PREVIEW, signIn, signOut, loadBg, bg, find: () => setFinding(true), agendaToday: g.agenda(today) };
   const [, , Page] = PAGES.find(([k]) => k === page);
   const icon = (k) => PAGES.find(([p]) => p === k)[1];
   const navBtn = (k, I = icon(k)) => <button type="button" key={k} class="nav" aria-current={page === k ? 'page' : undefined} title={slim ? w(k) : undefined} onClick={() => go(k)}><I size={18} /><span>{w(k)}</span>{k === 'tasks' && app.agendaToday.some((t) => !g.logOf(t, today)) && <em>{app.agendaToday.filter((t) => !g.logOf(t, today)).length}</em>}</button>;
   const C = cloudState.status === 'error' || cloudState.status === 'offline' ? CloudOff : cloudState.status === 'saving' || cloudState.status === 'connecting' ? RefreshCw : Cloud;
 
   return <Ctx.Provider value={app}>
-    <div class="backdrop" aria-hidden="true">{bg ? <img src={bg} alt="" /> : theme === 'ember' ? <Room /> : theme === 'tide' ? <Tide /> : <div class="corpbg"><KanjiText t="閻魔" down class="bigjp" /></div>}</div>
+    <div class="backdrop" aria-hidden="true">{bg ? <img src={bg} alt="" /> : theme === 'ember' ? <Room /> : theme === 'tide' ? <Tide /> : theme === 'coast' ? <CoastSky /> : <div class="corpbg"><KanjiText t="閻魔" down class="bigjp" /></div>}</div>
     <div class={cx('shell', slim && 'slim')}>
       <aside class="side">
         <div class="brand"><Logo /><b>ACRION OS</b><IconBtn icon={PanelLeft} label={slim ? 'Expand menu' : 'Collapse menu'} onClick={() => { setSlim(!slim); pref.set('slim', !slim); }} /></div>
         <nav aria-label="Main">{GROUPS.map(([t, all]) => [t, all.filter(shown)]).filter(([, ks]) => ks.length).map(([t, ks]) => <div key={t}><h3>{t}</h3>{ks.map((k) => navBtn(k))}</div>)}</nav>
-        <span class="grow" /><button type="button" class="nav swap" title={rpg ? 'Leave RPG mode' : 'RPG mode'} onClick={() => setTheme(rpg ? pref.get('glass', 'ember') : 'corp')}>{rpg ? <DoorOpen size={18} /> : <Swords size={18} />}<span>{rpg ? 'Leave RPG mode' : 'RPG mode'}</span></button>{navBtn('settings')}
+        <span class="grow" /><button type="button" class="nav swap" title={rpg ? 'Leave RPG mode' : 'RPG mode'} onClick={() => setTheme(rpg ? pref.get('glass', 'ember') : pref.get('game', 'corp'))}>{rpg ? <DoorOpen size={18} /> : <Swords size={18} />}<span>{rpg ? 'Leave RPG mode' : 'RPG mode'}</span></button>{navBtn('settings')}
         <button type="button" class="me" onClick={() => go(rpg ? 'hero' : 'settings')} aria-label={rpg ? w('hero') : 'Your profile'}><Avatar size={36} /><span><b>{g.profile?.name || 'You'}</b><small>{rpg ? `${w('level')} ${g.level}, ${g.into}/${g.need} XP` : `${g.streak} day streak`}</small></span></button>
       </aside>
       <main ref={main} id="main">
         <div class="top">
           <button type="button" class="find" onClick={() => setFinding(true)}><Search size={16} /><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
-          {rpg && <div class="vitals"><span title={w('hp')}><Heart size={15} />{g.hp}<span class="sr">{w('hp')}</span></span><span title={w('energy')}><Zap size={15} />{g.energy}<span class="sr">{w('energy')}</span></span><span title={w('coins')}><Coins size={15} />{g.coins.toLocaleString()}<span class="sr">{w('coins')}</span></span></div>}
+          {rpg && <div class="vitals"><span title={w('hp')}><Heart size={15} />{g.hp}<span class="sr">{w('hp')}</span></span><span title={w('energy')}><Zap size={15} />{g.energy}<span class="sr">{w('energy')}</span></span><span title={w('coins')}><Coins size={15} />{css === 'coast' && '$'}{g.coins.toLocaleString()}<span class="sr">{w('coins')}</span></span>{css === 'coast' && <span class="heat" title="Heat: overdue and blown jobs" role="img" aria-label={`Heat ${g.heat} of 5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={14} class={n <= g.heat ? 'on' : ''} />)}</span>}</div>}
           {cloudState.user && <button type="button" class={cx('cloud', cloudState.status)} onClick={() => go('settings')} title={cloudState.message || cloudState.status} aria-label={`Sync: ${cloudState.status}`}><C size={16} /></button>}
-          <Btn kind="main add" icon={Plus} onClick={() => edit('task')}>{w('newTask')}</Btn>
+          <Btn kind="main add" icon={Plus} onClick={() => setAdding(true)}>Quick add</Btn>
         </div>
-        <div class="page" key={page + family}><Page /></div>
+        <div class="page" key={page + theme}><Page /></div>
       </main>
-      <div class="tabbar" role="navigation" aria-label="Main">{['home', 'tasks'].map((k) => navBtn(k))}<button type="button" class="fab" aria-label={w('newTask')} onClick={() => edit('task')}><Plus size={24} /></button>{navBtn(rpg ? 'hero' : 'fitness')}<button type="button" class="nav" aria-current={!['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(page) ? 'page' : undefined} onClick={() => setMore(true)}><Ellipsis size={18} /><span>More</span></button></div>
+      <div class="tabbar" role="navigation" aria-label="Main">{['home', 'tasks'].map((k) => navBtn(k))}<button type="button" class="fab" aria-label="Quick add" onClick={() => setAdding(true)}><Plus size={24} /></button>{navBtn(rpg ? 'hero' : 'fitness')}<button type="button" class="nav" aria-current={!['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(page) ? 'page' : undefined} onClick={() => setMore(true)}><Ellipsis size={18} /><span>More</span></button></div>
     </div>
-    {more && <Modal title="Go to" onClose={() => setMore(false)}><div class="moregrid">{PAGES.filter(([k]) => shown(k) && !['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(k)).map(([k, I]) => <button type="button" key={k} onClick={() => go(k)}><I size={22} />{w(k)}</button>)}<button type="button" onClick={() => { setMore(false); setTheme(rpg ? pref.get('glass', 'ember') : 'corp'); }}>{rpg ? <DoorOpen size={22} /> : <Swords size={22} />}{rpg ? 'Leave RPG' : 'RPG mode'}</button></div></Modal>}
+    {more && <Modal title="Go to" onClose={() => setMore(false)}><div class="moregrid">{PAGES.filter(([k]) => shown(k) && !['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(k)).map(([k, I]) => <button type="button" key={k} onClick={() => go(k)}><I size={22} />{w(k)}</button>)}<button type="button" onClick={() => { setMore(false); setTheme(rpg ? pref.get('glass', 'ember') : pref.get('game', 'corp')); }}>{rpg ? <DoorOpen size={22} /> : <Swords size={22} />}{rpg ? 'Leave RPG' : 'RPG mode'}</button></div></Modal>}
     {finding && <Finder onClose={() => setFinding(false)} app={app} />}
+    {adding && <Modal title="Quick add" onClose={() => { setAdding(false); if (location.hash === '#add') go(page); }}><CaptureBox today={today} w={w} onSave={(p) => { setAdding(false); act.capture(p); }}>{(p) => <div class="row capmore"><Btn kind="ghost" onClick={() => { setAdding(false); const K = p && ['task', 'event', 'money', 'workout'].includes(p.kind) ? p.kind : 'task'; edit(K, p?.kind === K ? p.value : {}); }}>Use the full form</Btn></div>}</CaptureBox></Modal>}
     {editing && <Edit {...editing} app={app} onClose={() => setEditing(null)} />}
     {!g.profile && cloudState.status !== 'connecting' && <Welcome />}
     <div class="toasts" role="status">{toasts.map((t) => <div key={t.id} class={cx('toast', t.big && 'big')}><span>{t.text}</span>{t.undo && <button type="button" onClick={() => { t.undo(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>Undo</button>}<IconBtn icon={X} label="Dismiss" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} /></div>)}</div>
-    {rpg && <div class="grain" aria-hidden="true" />}<div class="iris" aria-hidden="true" />
+    {css === 'rpg' && <div class="grain" aria-hidden="true" />}<div class="iris" aria-hidden="true" />
   </Ctx.Provider>;
 }
 
@@ -183,7 +204,7 @@ function Finder({ onClose, app }) {
   const list = [
     ...PAGES.filter(([k]) => app.rpg || !RPG_ONLY.includes(k)).map(([k, I]) => ({ t: w(k), sub: 'Page', I, f: () => go(k), alt: k })), { t: w('newTask'), sub: 'Create', I: Plus, f: () => edit('task') },
     ...THEMES.map((t) => ({ t: `Theme: ${t.name}`, sub: 'Look', I: Cog, f: () => app.setTheme(t.id) })),
-    ...(s ? [...g.task.map((t) => ({ t: t.title, sub: t.type === 'habit' ? w('habit') : w('Task'), I: ListChecks, f: () => edit('task', t) })), ...g.goal.map((t) => ({ t: t.title, sub: w('goals'), I: Target, f: () => go('goals') })), ...(app.rpg ? g.reward : []).map((t) => ({ t: t.name, sub: w('shop'), I: Shop, f: () => go('shop') })), ...g.event.map((t) => ({ t: t.title, sub: t.date, I: CalendarDays, f: () => edit('event', t) }))] : []),
+    ...(s ? [...g.task.map((t) => ({ t: t.title, sub: t.type === 'habit' ? w('habit') : w('Task'), I: ListChecks, f: () => edit('task', t) })), ...g.goal.map((t) => ({ t: t.title, sub: w('goals'), I: Target, f: () => go('goals') })), ...(app.rpg ? g.reward : []).map((t) => ({ t: t.name, sub: w('shop'), I: Shop, f: () => go('shop') })), ...g.event.filter((t) => t.date >= app.today).map((t) => ({ t: t.title, sub: t.date, I: CalendarDays, f: () => edit('event', t) }))] : []),
   ].filter((x) => !s || (x.t + ' ' + (x.alt || '')).toLowerCase().includes(s)).slice(0, 9);
   const run = (x) => { onClose(); x?.f(); };
   return <Modal title="Search" onClose={onClose}><input class="finder" data-first placeholder="Type a page, task or goal" aria-label="Search" value={q} onInput={(e) => { setQ(e.currentTarget.value); setAt(0); }} onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt(Math.min(list.length - 1, at + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(Math.max(0, at - 1)); } if (e.key === 'Enter') run(list[at]); }} />
@@ -206,9 +227,12 @@ function Edit({ kind, value, app, onClose }) {
     reward: () => ({ n: w('reward'), init: { name: '', cost: 50 }, fields: [{ key: 'name', label: 'Name', required: true, hint: 'e.g. Takeaway night' }, { key: 'cost', label: `Price in ${w('coins').toLowerCase()}`, type: 'number', required: true, min: 1, max: 100000, help: `A medium ${w('task')} earns ${DIFF.medium.coins}.` }], extra: { k: 'reward' } }),
     boss: () => ({ n: w('Boss').toLowerCase(), init: { art: '0', name: '', size: 'small' }, fields: [{ key: 'art', label: 'What are you up against?', type: 'select', options: BOSSES.map((b, i) => [String(i), b.name]) }, { key: 'name', label: 'Your own name for it (optional)' }, { key: 'size', label: 'Size', type: 'choice', options: Object.entries(BOSS_SIZE).map(([k, b]) => [k, `${k[0].toUpperCase() + k.slice(1)}, ${b.hp} XP`]), help: 'All XP you earn counts towards it. Bigger ones pay more.' }], extra: { k: 'boss' } }),
     money: () => ({ n: 'entry', init: { dir: 'out', amount: '', cat: 'Food', note: '', date: today }, fields: [{ key: 'dir', label: 'Type', type: 'choice', options: [['out', 'Spent'], ['in', 'Received']] }, { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0.01, max: 1e8, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }, { key: 'cat', label: 'Category', type: 'select', half: true, options: ['Food', 'Home', 'Transport', 'Fun', 'Health', 'Study', 'Shopping', 'Pay', 'Gift', 'Other'].map((x) => [x, x]) }, { key: 'note', label: 'Note', half: true }], extra: { k: 'money' } }),
+    bill: () => ({ n: 'bill', init: { name: '', amount: '', cycle: 'monthly', first: today, cat: 'Home', sub: 'no', autopay: 'no' }, fields: [{ key: 'name', label: 'Name', required: true, hint: 'e.g. Rent, Spotify' }, { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0.01, max: 1e7, half: true }, { key: 'cycle', label: 'How often', type: 'select', half: true, options: CYCLES }, { key: 'first', label: old ? 'First due date' : 'Next due date', type: 'date', required: true, half: true }, { key: 'cat', label: 'Category', type: 'select', half: true, options: ['Home', 'Food', 'Transport', 'Fun', 'Health', 'Study', 'Shopping', 'Other'].map((x) => [x, x]) }, { key: 'sub', label: 'Is it a subscription?', type: 'choice', options: [['no', 'No, a bill'], ['yes', 'Yes']] }, { key: 'autopay', label: 'How is it paid?', type: 'choice', options: [['no', 'I pay it myself'], ['yes', 'Direct debit or card']], help: 'Automatic ones are logged as spending on the due date.' }], extra: { k: 'bill' } }),
+    pot: () => ({ n: 'savings goal', init: { name: '', target: '', due: '' }, fields: [{ key: 'name', label: 'Name', required: true, hint: 'e.g. Holiday' }, { key: 'target', label: 'Target amount', type: 'number', required: true, min: 1, max: 1e8, half: true }, { key: 'due', label: 'Target date (optional)', type: 'date', half: true }], extra: { k: 'pot' } }),
+    save: () => ({ n: 'amount', init: { dir: 'in', amount: '', date: today }, fields: [{ key: 'dir', label: 'Type', type: 'choice', options: [['in', 'Put in'], ['out', 'Take out']] }, { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0.01, max: 1e8, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }], extra: { k: 'save' } }),
     exercise: () => ({ n: 'exercise', init: { name: '', muscle_group: 'Chest', equipment: 'Machine', category: 'Compound' }, fields: [{ key: 'name', label: 'Name', required: true }, { key: 'muscle_group', label: 'Muscle', type: 'select', half: true, options: MUSCLES.map((x) => [x, x]) }, { key: 'equipment', label: 'Kit', type: 'select', half: true, options: ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Band'].map((x) => [x, x]) }], extra: { k: 'exercise' } }),
     workout: () => ({ n: 'activity', init: { what: '', mins: 30, date: today }, fields: [{ key: 'what', label: 'What did you do?', required: true, hint: 'e.g. Run, football, yoga' }, { key: 'mins', label: 'Minutes', type: 'number', required: true, min: 1, max: 1440, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }], extra: { k: 'workout' } }),
   }[kind]();
   return <Editor title={name(S.n)} fields={S.fields} value={{ ...S.init, ...value }} onClose={onClose} saveLabel={old ? 'Save' : 'Add'} onDelete={old && (() => act.remove(old))}
-    onSave={(v) => { if (kind === 'boss') { const b = BOSSES[+v.art]; v = { ...v, art: +v.art, name: v.name || b.name, line: b.line, ...BOSS_SIZE[v.size] }; } act.put({ ...v, ...S.extra }); }} />;
+    onSave={(v) => { if (kind === 'boss') { const b = BOSSES[+v.art]; v = { ...v, art: +v.art, name: v.name || b.name, line: b.line, ...BOSS_SIZE[v.size] }; } if (kind === 'bill') v = { ...v, auto: v.autopay === 'yes' }; act.put({ ...v, ...S.extra }); }} />;
 }

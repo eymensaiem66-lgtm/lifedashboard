@@ -3,8 +3,13 @@
 A life dashboard: tasks, repeating habits, goals, a calendar, fitness, wellbeing and money. No AI, no subscription, works offline. Google sign-in is optional.
 
 - **Glass Ember and Glass Tide** keep it plain and clean.
-- **RPG mode** turns the same data into a game with XP, bosses, a character and rewards, in the style of a fictional megacorp called ENMA.
+- **RPG mode** turns the same data into a game with XP, bosses, a character and rewards. Pick a world: ENMA Corp, a black and red megacorp, or Sol Coast, a sunset beach city.
 - **Fitness** has live workout logging, routines, a weekly plan, training blocks, records, a muscle map, progress photos and a coach that works from fixed rules.
+
+- **Quick add** files a typed line like "gym tomorrow 6pm" or "spent 12.50 on lunch". On Windows, press Ctrl + Shift + Space from anywhere.
+- **Calendars** from Google, Apple or Outlook appear by link in the Windows app, or from a file anywhere.
+- **Reminders** keep working on Windows with the window closed. For phones, Settings can make a file your phone's calendar opens.
+- **Weekly review, bills, subscriptions and savings goals** are built in.
 
 It used to be called LifeDeck. Saved data moves across by itself.
 
@@ -41,6 +46,16 @@ The settings in that block identify your project. They are not passwords.
 2. Run **Actions > Phone and web version**.
 3. Open `https://eymensaiem66-lgtm.github.io/lifedashboard/` on your phone, then **Add to Home Screen**.
 
+## The waitlist page
+
+It lives in `public/waitlist` and is published with the web version at `/waitlist/`. Before you share it:
+
+1. Set up Firebase (above) and publish `firestore.rules`, which lets the page add emails but never read them.
+2. Fill in `projectId`, `apiKey` and `contact` in `public/waitlist/config.js`.
+3. Signups appear in the Firebase console under **Firestore Database > waitlist**.
+
+GitHub Pages isn't meant for running a business. Move to Firebase Hosting, which is free to start, before you sell anything.
+
 ## Work on it
 
 Needs Node 22.
@@ -60,6 +75,7 @@ npm run dist:win   # build the .exe files (on Windows)
 | `src/styles/` | One file per theme family, plus the shared layout |
 | `src/art.jsx` | Backgrounds, portraits and bosses, all drawn in code |
 | `src/store.js`, `src/sync.js`, `src/cloud.js` | Saving, merging devices, Firebase |
+| `src/capture.js`, `src/review.js`, `src/bills.js`, `src/ics.js`, `src/reminders.js` | Quick add, weekly review, bills, calendar files, reminders |
 | `src/fitness/` | Exercise list, workout maths, coach rules, Forge import |
 | `electron/` | The Windows app shell |
 | `installer/` | The installer, its ASCII animation, and the check GitHub runs on it |
@@ -72,4 +88,4 @@ Backgrounds you add and progress photos stay on the device and never sync.
 
 ## Credits
 
-Body map: [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) (MIT). Fonts: Geist, Instrument Serif, Chakra Petch, Michroma and Noto Sans JP (SIL Open Font License).
+Body map: [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) (MIT). Calendar reading: [ical.js](https://github.com/kewisch/ical.js) (MPL 2.0). Fonts: Archivo, Geist, Instrument Serif, Chakra Petch, Michroma and Noto Sans JP (SIL Open Font License).

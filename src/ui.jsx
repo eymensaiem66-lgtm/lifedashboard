@@ -17,8 +17,8 @@ export const Empty = ({ icon: I, title, children }) => <div class="empty">{I && 
 export const Seg = ({ value, onChange, options, label }) => <div class="seg" role="group" aria-label={label}>{options.map(([v, t]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{t}</button>)}</div>;
 export const Meter = ({ value, max, kind, label, text }) => <div class={cx('meter', kind)}><div><span>{label}</span><b>{text ?? `${Math.round(value)} / ${max}`}</b></div><div class="track" role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemax={max}><i style={{ width: `${Math.min(100, value / max * 100)}%` }} /></div></div>;
 export function Avatar({ size = 40 }) {
-  const { g } = useApp(); const p = g.profile;
-  return <span class="avatar" style={{ width: `${size}px`, height: `${size}px` }}>{p?.avatar ? <img src={p.avatar} alt="" /> : <Portrait n={p?.face || 0} />}</span>;
+  const { g, css } = useApp(); const p = g.profile;
+  return <span class="avatar" style={{ width: `${size}px`, height: `${size}px` }}>{p?.avatar ? <img src={p.avatar} alt="" /> : <Portrait n={p?.face || 0} coast={css === 'coast'} />}</span>;
 }
 export function Modal({ title, onClose, children, wide }) {
   const ref = useRef();

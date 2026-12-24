@@ -1,0 +1,28 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Check, CalendarClock, Sparkles, Lightbulb } from 'lucide-preact';
+import { useApp, Card, Btn, IconBtn, Empty, cx } from '../ui.jsx';
+import { Title } from './plan.jsx';
+import { addDays, fmt, relDay, weekOf } from '../dates.js';
+import { weekReview, patterns } from '../review.js';
+function Reflect({ id, week, saved, save }) {
+  const [v, setV] = useState({ good: '', change: '', focus: '', ...saved }), last = useRef(v), dirty = useRef(false);
+  const flush = () => { if (dirty.current) { dirty.current = false; save(last.current); } };
+  useEffect(() => { const t = setTimeout(flush, 700); return () => clearTimeout(t); }, [v]); useEffect(() => { addEventListener('pagehide', flush); return () => { removeEventListener('pagehide', flush); flush(); }; }, []);
+  const up = (k, x) => { last.current = { ...last.current, [k]: x }; dirty.current = true; setV(last.current); };
+  return <div class="reflect">{[['good', 'What went well?'], ['change', 'What would you change?'], ['focus', 'One focus for next week']].map(([k, l]) => <div class="field" key={k}><label for={`rv-${k}`}>{l}</label><textarea id={`rv-${k}`} rows={2} value={v[k] || ''} onInput={(e) => up(k, e.currentTarget.value)} onBlur={flush} /></div>)}</div>;
+}
+export function Review() {
+  const { g, w, act, today, edit } = useApp(), thisWeek = weekOf(today)[0], [start, setStart] = useState(() => weekOf(addDays(today, -1))[0]);
+  const r = weekReview(g, start, today), id = `review:${start}`, saved = g.review.find((x) => x.id === id), cur = g.profile?.currency || 'EUR', money = (n) => n.toLocaleString(undefined, { style: 'currency', currency: cur, maximumFractionDigits: 0 }), before = g.review.find((x) => x.id === `review:${addDays(start, -7)}`);
+  const pats = patterns(g, today), next = addDays(start, 7), ahead = Array.from({ length: 7 }, (_, i) => addDays(next, i)).map((k) => [k, [...g.event.filter((e) => e.date === k), ...g.task.filter((t) => t.type === 'once' && t.date === k && !g.logOf(t, k))]]).filter(([, l]) => l.length);
+  const facts = [['Things done', r.now.done, r.before.done, (n) => n, 1], ['Workouts', r.now.workouts, r.before.workouts, (n) => n, 1], ['Average sleep', r.now.sleep, r.before.sleep, (n) => n ? `${n} h` : 'Not logged', 1], ['Average mood', r.now.mood, r.before.mood, (n) => n ? `${n} of 5` : 'Not logged', 1], ['Spent', r.now.spent, r.before.spent, money, -1]];
+  return <><Title sub={`${fmt(r.start)} to ${fmt(r.end)}${start === thisWeek ? ', so far' : ''}`} action={<div class="row nowrap"><IconBtn icon={ChevronLeft} label="Earlier week" onClick={() => setStart(addDays(start, -7))} /><IconBtn icon={ChevronRight} label="Later week" disabled={start >= thisWeek} onClick={() => setStart(next)} /></div>}>{w('review')}</Title>
+    <div class="facts5">{facts.map(([l, a, b, f, good], i) => <Card key={l} class={cx('fact', !i && 'accent')} i={i}><b>{l}</b><strong>{f(a)}</strong>{a > 0 && b > 0 && a !== b && start < thisWeek ? <small>{a > b ? <ArrowUp size={13} /> : <ArrowDown size={13} />}{(a > b) === (good > 0) ? '' : ''}from {f(b)}</small> : <small>{start === thisWeek ? 'week in progress' : a === b && a ? 'same as before' : ' '}</small>}</Card>)}</div>
+    {before?.focus && <Card class="focusline" i={2}><b>Your focus for this week was</b><p>{before.focus}</p></Card>}
+    <div class="two"><Card title="Your repeats" sub="How often you kept each one">{r.habits.length ? <ul class="cats">{r.habits.map((h) => <li key={h.id}><span>{h.title}</span><b>{h.done} of {h.due}</b><div class="track slim"><i style={{ width: `${h.done / h.due * 100}%` }} /></div></li>)}</ul> : <Empty icon={Check} title="Nothing repeating yet" />}</Card>
+      <Card title="What slipped" sub={r.slipped.length ? 'Move them or let them go' : null}>{r.slipped.length ? <ul class="past">{r.slipped.map((t) => <li key={t.id}><b>{t.title}<small>was due {relDay(t.date, today).toLowerCase()}</small></b><Btn icon={CalendarClock} onClick={() => act.patch(t.id, { date: today > next ? today : next > today ? next : today })}>Next week</Btn><Btn kind="ghost" onClick={() => act.remove(t)}>Drop</Btn></li>)}</ul> : <Empty icon={Check} title={r.missed.length ? `Nothing overdue, ${r.missed.length} missed` : 'Nothing slipped'} />}</Card>
+      <Card title="Patterns" sub="From your last 8 weeks">{pats.length ? <ul class="pats">{pats.slice(0, 4).map((p) => <li key={p.title}><Lightbulb size={18} /><div><b>{p.title}</b><p>{p.text}</p><small>{p.days}. A pattern, not proof of cause.</small></div></li>)}</ul> : <Empty icon={Lightbulb} title="Not enough to go on yet"><p>Log sleep and mood for a couple of weeks and patterns show up here.</p></Empty>}</Card>
+      <Card title="Look back" sub="Saves as you type"><Reflect key={id} saved={saved} save={(v) => act.put({ at: saved?.at || Date.now(), ...v, id, k: 'review', week: start })} /></Card></div>
+    <div class="two"><Card title="Highlights">{r.wins.length ? <ul class="past">{r.wins.map((l) => <li key={l.id}><span><Sparkles size={15} /></span><b>{l.title}</b><small>{relDay(l.date, today)}</small></li>)}</ul> : <Empty icon={Sparkles} title="No one-off wins this week" />}</Card>
+      <Card title="The week after" action={<Btn onClick={() => edit('task', { date: next > today ? next : today })}>Plan something</Btn>}>{ahead.length ? <ul class="ahead">{ahead.map(([k, l]) => <li key={k}><b>{fmt(k, { weekday: 'short', day: 'numeric' })}</b><span>{l.slice(0, 4).map((x) => `${x.time ? x.time + ' ' : ''}${x.title}`).join(', ')}{l.length > 4 && `, +${l.length - 4} more`}</span></li>)}</ul> : <Empty icon={CalendarClock} title="Nothing planned yet" />}</Card></div></>;
+}
