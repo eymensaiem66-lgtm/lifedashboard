@@ -15,3 +15,5 @@
 [data-family=glass] .datehead .icon,[data-family=glass] .todayCard>header .icon{background:#ffffffa6}
 [data-family=glass] .bossart{filter:saturate(.9)}
 @media(max-width:820px){[data-family=glass] main{border:0;box-shadow:none}.tabbar .nav[aria-current]{background:none!important;color:#fff!important}.tabbar .nav:not([aria-current]){opacity:.82}.tabbar .nav[aria-current]::after{content:"";position:absolute;bottom:0;width:20px;height:3px;border-radius:3px;background:currentColor}[data-family=glass] .top{margin-inline:-14px;padding-inline:14px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}}
+
+[data-skin=tide]{--h1:#a5cfdf;--h2:#6fb4c9;--h3:#3b93b0;--h4:#0f7391;--h5:#064a63}

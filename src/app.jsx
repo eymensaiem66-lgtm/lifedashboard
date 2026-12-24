@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { LayoutDashboard, ListChecks, CalendarDays, Target, Swords, UserRound, Store as Shop, HeartPulse, Wallet, Settings as Cog, Plus, Search, PanelLeft, Ellipsis, Zap, Heart, Coins, X, Cloud, CloudOff, RefreshCw } from 'lucide-preact';
+import { LayoutDashboard, ListChecks, CalendarDays, Target, Swords, UserRound, Store as Shop, HeartPulse, Wallet, Settings as Cog, Plus, Search, PanelLeft, Ellipsis, Zap, Heart, Coins, X, Cloud, CloudOff, RefreshCw, Dumbbell, DoorOpen } from 'lucide-preact';
 import { Store, uid, pref } from './store.js';
-import { derive, outcome, logId, DIFF, STATS, BOSS_SIZE } from './game.js';
+import { readForge } from './fitness/import.js';
+import { GROUPS as MUSCLES } from './fitness/library.js';
+import { derive, outcome, workoutOutcome, logId, DIFF, STATS, BOSS_SIZE } from './game.js';
 import { todayKey, hhmm } from './dates.js';
 import { wordsFor, familyOf, THEMES } from './words.js';
-import { Room, Tide, Logo, BOSSES } from './art.jsx';
+import { Room, Tide, Logo, BOSSES, KanjiText } from './art.jsx';
 import { startSync } from './sync.js';
 import baked from './firebase-config.js';
 import { media } from './media.js';
@@ -13,23 +15,26 @@ import { Dashboard } from './pages/dashboard.jsx';
 import { Tasks, Calendar, Goals } from './pages/plan.jsx';
 import { Challenges, Hero, Rewards } from './pages/play.jsx';
 import { Wellbeing, Money, Settings } from './pages/life.jsx';
+import { Fitness } from './pages/fitness.jsx';
 import { Welcome } from './pages/welcome.jsx';
 
 const store = new Store(pref.get('scope', 'guest'));
 const PREVIEW = __PREVIEW__;
 const PAGES = [
   ['home', LayoutDashboard, Dashboard], ['tasks', ListChecks, Tasks], ['calendar', CalendarDays, Calendar], ['goals', Target, Goals],
-  ['boss', Swords, Challenges], ['hero', UserRound, Hero], ['shop', Shop, Rewards], ['logs', HeartPulse, Wellbeing], ['money', Wallet, Money], ['settings', Cog, Settings],
+  ['boss', Swords, Challenges], ['hero', UserRound, Hero], ['shop', Shop, Rewards], ['fitness', Dumbbell, Fitness], ['logs', HeartPulse, Wellbeing], ['money', Wallet, Money], ['settings', Cog, Settings],
 ];
-const GROUPS = [['Plan', ['home', 'tasks', 'calendar', 'goals']], ['Play', ['boss', 'hero', 'shop']], ['Life', ['logs', 'money']]];
+const GROUPS = [['Plan', ['home', 'tasks', 'calendar', 'goals']], ['Play', ['boss', 'hero', 'shop']], ['Life', ['fitness', 'logs', 'money']]];
+const RPG_ONLY = ['boss', 'hero', 'shop']; // XP, rewards and everything built on them live on the RPG side only
+const savedTheme = () => { const t = pref.get('theme', 'ember'); return THEMES.some((x) => x.id === t) ? t : t === 'neon' ? 'corp' : 'ember'; };
 const pageFromHash = () => PAGES.find(([k]) => '#' + k === location.hash.replace('#system', '#settings'))?.[0] || 'home';
 
 export function App() {
   const [, bump] = useState(0);
   useEffect(() => store.subscribe(() => bump((n) => n + 1)), []);
   const [today, setToday] = useState(todayKey);
-  const [page, setPage] = useState(pageFromHash);
-  const [theme, setThemeState] = useState(() => pref.get('theme', 'ember'));
+  const [wanted, setPage] = useState(pageFromHash);
+  const [theme, setThemeState] = useState(savedTheme);
   const [slim, setSlim] = useState(() => pref.get('slim', false));
   const [toasts, setToasts] = useState([]);
   const [editing, setEditing] = useState(null);
@@ -37,16 +42,16 @@ export function App() {
   const [cloudState, setCloudState] = useState({ status: 'off' });
   const [bg, setBg] = useState(null);
   const cloud = useRef(null), stopSync = useRef(null), main = useRef();
-  const family = familyOf(theme), w = useMemo(() => wordsFor(family), [family]);
+  const family = familyOf(theme), rpg = family === 'rpg', page = !rpg && RPG_ONLY.includes(wanted) ? 'home' : wanted, shown = (k) => rpg || !RPG_ONLY.includes(k), w = useMemo(() => wordsFor(family), [family]);
   const g = useMemo(() => derive(store.items, today), [store.items, today]);
   const gr = useRef(g); gr.current = g;
 
   const go = useCallback((p) => { setPage(p); setMore(false); try { history.replaceState(null, '', '#' + (p === 'settings' ? 'system' : p)); } catch { /* sandboxed */ } main.current?.scrollTo(0, 0); }, []);
   useEffect(() => { const f = () => setPage(pageFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const toast = useCallback((text, o = {}) => { const id = uid(); setToasts((t) => [...t.slice(-1), { id, text, ...o }]); setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), o.big ? 5000 : 4200); }, []);
-  const setTheme = useCallback((t) => { setThemeState(t); pref.set('theme', t); }, []);
-  useEffect(() => { const r = document.documentElement; r.dataset.skin = theme; r.dataset.family = family; document.querySelector('meta[name=theme-color]')?.setAttribute('content', { ember: '#7d4b38', tide: '#0c6f86', neon: '#0c0a1f' }[theme]); }, [theme]);
-  const loadBg = useCallback(async () => { const b = await media.get('bg:' + theme); setBg((old) => { if (old) URL.revokeObjectURL(old); return b ? URL.createObjectURL(b) : null; }); }, [theme]);
+  const setTheme = useCallback((t) => { setThemeState(t); pref.set('theme', t); if (familyOf(t) === 'glass') pref.set('glass', t); }, []);
+  useEffect(() => { const r = document.documentElement; r.dataset.skin = theme; r.dataset.family = family; document.querySelector('meta[name=theme-color]')?.setAttribute('content', { ember: '#7d4b38', tide: '#0c6f86', corp: '#070405' }[theme]); }, [theme]);
+  const loadBg = useCallback(async () => { const b = await media.get('bg:' + theme) || (theme === 'corp' ? await media.get('bg:neon') : null); setBg((old) => { if (old) URL.revokeObjectURL(old); return b ? URL.createObjectURL(b) : null; }); }, [theme]);
   useEffect(() => { loadBg(); }, [loadBg]);
 
   // Clock: roll over at midnight and send reminders
@@ -57,7 +62,7 @@ export function App() {
       if (pref.get('remind', false)) for (const k of [...gr.current.agenda(t), ...gr.current.event.filter((e) => e.date === t)]) {
         if (!k.time || told.has(k.id + t) || (k.k === 'task' && gr.current.logOf(k, t))) continue;
         const [h, m] = k.time.split(':').map(Number), due = new Date().setHours(h, m, 0, 0);
-        if (due > last - 1000 && due <= now) { told.add(k.id + t); toast(`${k.time}  ${k.title}`); try { new Notification('LifeDeck', { body: `${k.time}  ${k.title}` }); } catch { /* not allowed here */ } }
+        if (due > last - 1000 && due <= now) { told.add(k.id + t); toast(`${k.time}  ${k.title}`); try { new Notification('ACRION OS', { body: `${k.time}  ${k.title}` }); } catch { /* not allowed here */ } }
       }
       last = now;
     };
@@ -68,7 +73,7 @@ export function App() {
   const seen = useRef(null);
   useEffect(() => {
     const beaten = g.bosses.filter((b) => b.beaten).length, was = seen.current;
-    if (was && was.scope === store.scope && was.live) {
+    if (rpg && was && was.scope === store.scope && was.live) {
       if (g.level > was.level) toast(`${w('levelUp')}! You’re now level ${g.level}.`, { big: true });
       if (beaten > was.beaten) { const b = g.bosses.filter((x) => x.beaten).sort((a, c) => c.beatenAt - a.beatenAt)[0]; toast(`${b.name}: ${w('beaten').toLowerCase()}! +${b.coins} ${w('coins').toLowerCase()}`, { big: true }); }
       if (g.knockouts > was.knockouts) toast(`${w('hp')} hit zero. You’re back to full, but it cost 20 ${w('coins').toLowerCase()}.`, { big: true });
@@ -105,16 +110,30 @@ export function App() {
       const g = gr.current, l = g.logOf(t, date);
       if (l) { store.del(l.id); return; }
       const o = outcome(g, t, date, 'done'); store.put(o);
-      toast(`${w('toastDone')}: +${o.xp} XP, +${o.coins} ${w('coins').toLowerCase()}${o.tired ? `. Low ${w('energy').toLowerCase()}, so half XP` : ''}`, { undo: () => store.del(o.id) });
+      toast(rpg ? `${w('toastDone')}: +${o.xp} XP, +${o.coins} ${w('coins').toLowerCase()}${o.tired ? `. Low ${w('energy').toLowerCase()}, so half XP` : ''}` : `Done: ${t.title}`, { undo: () => store.del(o.id) });
     },
-    fail(t, date) { const o = outcome(gr.current, t, date, 'fail'); store.put(o); toast(`${w('toastFail')}${gr.current.profile?.gentle ? '' : `: −${o.hurt} ${w('hp').toLowerCase()}`}`, { undo: () => store.del(o.id) }); },
+    fail(t, date) { const o = outcome(gr.current, t, date, 'fail'); store.put(o); toast(`${w('toastFail')}${!rpg || gr.current.profile?.gentle ? '' : `: −${o.hurt} ${w('hp').toLowerCase()}`}`, { undo: () => store.del(o.id) }); },
     remove(o) { store.del(o.id); toast(`Deleted “${o.title || o.name || 'entry'}”`, { undo: () => store.put(o) }); },
     buy(r) { const b = { id: uid(), k: 'buy', at: Date.now(), name: r.name, cost: r.cost, reward: r.id }; store.put(b); toast(`Enjoy: ${r.name}`, { undo: () => store.del(b.id) }); },
+    finishWorkout(s, undone) {
+      const id = uid(), o = workoutOutcome(gr.current, { ...s, id }), left = undone ? ` ${undone} unticked ${undone === 1 ? 'set was' : 'sets were'} left out.` : '';
+      store.put({ ...s, id, k: 'session', at: Date.now() }, o);
+      toast(`${s.title} saved.${rpg ? ` +${o.xp} XP, +${o.coins} ${w('coins').toLowerCase()}.` : ''}${left}`, { big: true });
+    },
+    removeSession(s) { const l = store.items[`log:session:${s.id}`]; store.del(s.id); if (l && !l.d) store.del(l.id); toast(`Deleted “${s.title}”`, { undo: () => store.put(...[s, l && !l.d ? l : null].filter(Boolean)) }); },
+    importForge(text) {
+      try {
+        const { items, moods, count, skipped } = readForge(text), fresh = items.filter((i) => !store.items[i.id]);
+        for (const [date, m] of Object.entries(moods)) { const o = store.items['vital:' + date]; if (!o || o.d || (o.mood == null && !o.note)) fresh.push({ ...(o && !o.d ? o : {}), id: 'vital:' + date, k: 'vital', date, d: undefined, mood: m.mood, note: o?.note || m.note || undefined }); }
+        if (fresh.length) store.put(...fresh);
+        toast(fresh.length ? `Imported from Forge: ${count.workouts} workouts, ${count.routines} routines, ${count.body} measurements.${skipped ? ` ${skipped} had no date and were skipped.` : ''}` : 'Everything in that file is already here.', { big: true });
+      } catch (e) { toast(e instanceof SyntaxError ? 'That file couldn’t be read. Choose the JSON file from Forge.' : e.message); }
+    },
     profile: (f) => store.put({ ...(store.items.profile || {}), id: 'profile', k: 'profile', d: undefined, ...f }),
     vital(date, f) { const id = 'vital:' + date, o = store.items[id]; store.put({ ...(o && !o.d ? o : {}), id, k: 'vital', date, d: undefined, ...f }); },
     export: () => store.export(), import: (t) => store.import(t),
     setFirebase(c) { pref.set('firebase', c); if (cloud.current || !c) location.reload(); else boot(); },
-  }), [w]);
+  }), [w, rpg]);
   const edit = useCallback((kind, value = {}) => setEditing({ kind, value }), []);
 
   useEffect(() => {
@@ -124,47 +143,47 @@ export function App() {
     }; addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, []);
 
-  const app = { g, w, today, page, go, theme, family, setTheme, act, edit, toast, cloud: cloudState, config, PREVIEW, signIn, signOut, loadBg, bg, find: () => setFinding(true), agendaToday: g.agenda(today) };
+  const app = { rpg, g, w, today, page, go, theme, family, setTheme, act, edit, toast, cloud: cloudState, config, PREVIEW, signIn, signOut, loadBg, bg, find: () => setFinding(true), agendaToday: g.agenda(today) };
   const [, , Page] = PAGES.find(([k]) => k === page);
   const icon = (k) => PAGES.find(([p]) => p === k)[1];
   const navBtn = (k, I = icon(k)) => <button type="button" key={k} class="nav" aria-current={page === k ? 'page' : undefined} title={slim ? w(k) : undefined} onClick={() => go(k)}><I size={18} /><span>{w(k)}</span>{k === 'tasks' && app.agendaToday.some((t) => !g.logOf(t, today)) && <em>{app.agendaToday.filter((t) => !g.logOf(t, today)).length}</em>}</button>;
   const C = cloudState.status === 'error' || cloudState.status === 'offline' ? CloudOff : cloudState.status === 'saving' || cloudState.status === 'connecting' ? RefreshCw : Cloud;
 
   return <Ctx.Provider value={app}>
-    <div class="backdrop" aria-hidden="true">{bg ? <img src={bg} alt="" /> : theme === 'ember' ? <Room /> : theme === 'tide' ? <Tide /> : <div class="wardbg" />}</div>
+    <div class="backdrop" aria-hidden="true">{bg ? <img src={bg} alt="" /> : theme === 'ember' ? <Room /> : theme === 'tide' ? <Tide /> : <div class="corpbg"><KanjiText t="閻魔" down class="bigjp" /></div>}</div>
     <div class={cx('shell', slim && 'slim')}>
       <aside class="side">
-        <div class="brand"><Logo /><b>LifeDeck</b><IconBtn icon={PanelLeft} label={slim ? 'Expand menu' : 'Collapse menu'} onClick={() => { setSlim(!slim); pref.set('slim', !slim); }} /></div>
-        <nav aria-label="Main">{GROUPS.map(([t, ks]) => <div key={t}><h3>{t}</h3>{ks.map((k) => navBtn(k))}</div>)}</nav>
-        <span class="grow" />{navBtn('settings')}
-        <button type="button" class="me" onClick={() => go('hero')} aria-label={w('hero')}><Avatar size={36} /><span><b>{g.profile?.name || 'You'}</b><small>{w('level')} {g.level}, {g.into}/{g.need} XP</small></span></button>
+        <div class="brand"><Logo /><b>ACRION OS</b><IconBtn icon={PanelLeft} label={slim ? 'Expand menu' : 'Collapse menu'} onClick={() => { setSlim(!slim); pref.set('slim', !slim); }} /></div>
+        <nav aria-label="Main">{GROUPS.map(([t, all]) => [t, all.filter(shown)]).filter(([, ks]) => ks.length).map(([t, ks]) => <div key={t}><h3>{t}</h3>{ks.map((k) => navBtn(k))}</div>)}</nav>
+        <span class="grow" /><button type="button" class="nav swap" title={rpg ? 'Leave RPG mode' : 'RPG mode'} onClick={() => setTheme(rpg ? pref.get('glass', 'ember') : 'corp')}>{rpg ? <DoorOpen size={18} /> : <Swords size={18} />}<span>{rpg ? 'Leave RPG mode' : 'RPG mode'}</span></button>{navBtn('settings')}
+        <button type="button" class="me" onClick={() => go(rpg ? 'hero' : 'settings')} aria-label={rpg ? w('hero') : 'Your profile'}><Avatar size={36} /><span><b>{g.profile?.name || 'You'}</b><small>{rpg ? `${w('level')} ${g.level}, ${g.into}/${g.need} XP` : `${g.streak} day streak`}</small></span></button>
       </aside>
       <main ref={main} id="main">
         <div class="top">
           <button type="button" class="find" onClick={() => setFinding(true)}><Search size={16} /><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
-          <div class="vitals"><span title={w('hp')}><Heart size={15} />{g.hp}<span class="sr">{w('hp')}</span></span><span title={w('energy')}><Zap size={15} />{g.energy}<span class="sr">{w('energy')}</span></span><span title={w('coins')}><Coins size={15} />{g.coins.toLocaleString()}<span class="sr">{w('coins')}</span></span></div>
+          {rpg && <div class="vitals"><span title={w('hp')}><Heart size={15} />{g.hp}<span class="sr">{w('hp')}</span></span><span title={w('energy')}><Zap size={15} />{g.energy}<span class="sr">{w('energy')}</span></span><span title={w('coins')}><Coins size={15} />{g.coins.toLocaleString()}<span class="sr">{w('coins')}</span></span></div>}
           {cloudState.user && <button type="button" class={cx('cloud', cloudState.status)} onClick={() => go('settings')} title={cloudState.message || cloudState.status} aria-label={`Sync: ${cloudState.status}`}><C size={16} /></button>}
           <Btn kind="main add" icon={Plus} onClick={() => edit('task')}>{w('newTask')}</Btn>
         </div>
         <div class="page" key={page + family}><Page /></div>
       </main>
-      <div class="tabbar" role="navigation" aria-label="Main">{['home', 'tasks'].map((k) => navBtn(k))}<button type="button" class="fab" aria-label={w('newTask')} onClick={() => edit('task')}><Plus size={24} /></button>{navBtn('hero')}<button type="button" class="nav" aria-current={!['home', 'tasks', 'hero'].includes(page) ? 'page' : undefined} onClick={() => setMore(true)}><Ellipsis size={18} /><span>More</span></button></div>
+      <div class="tabbar" role="navigation" aria-label="Main">{['home', 'tasks'].map((k) => navBtn(k))}<button type="button" class="fab" aria-label={w('newTask')} onClick={() => edit('task')}><Plus size={24} /></button>{navBtn(rpg ? 'hero' : 'fitness')}<button type="button" class="nav" aria-current={!['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(page) ? 'page' : undefined} onClick={() => setMore(true)}><Ellipsis size={18} /><span>More</span></button></div>
     </div>
-    {more && <Modal title="Go to" onClose={() => setMore(false)}><div class="moregrid">{PAGES.filter(([k]) => !['home', 'tasks', 'hero'].includes(k)).map(([k, I]) => <button type="button" key={k} onClick={() => go(k)}><I size={22} />{w(k)}</button>)}</div></Modal>}
+    {more && <Modal title="Go to" onClose={() => setMore(false)}><div class="moregrid">{PAGES.filter(([k]) => shown(k) && !['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(k)).map(([k, I]) => <button type="button" key={k} onClick={() => go(k)}><I size={22} />{w(k)}</button>)}<button type="button" onClick={() => { setMore(false); setTheme(rpg ? pref.get('glass', 'ember') : 'corp'); }}>{rpg ? <DoorOpen size={22} /> : <Swords size={22} />}{rpg ? 'Leave RPG' : 'RPG mode'}</button></div></Modal>}
     {finding && <Finder onClose={() => setFinding(false)} app={app} />}
     {editing && <Edit {...editing} app={app} onClose={() => setEditing(null)} />}
     {!g.profile && cloudState.status !== 'connecting' && <Welcome />}
     <div class="toasts" role="status">{toasts.map((t) => <div key={t.id} class={cx('toast', t.big && 'big')}><span>{t.text}</span>{t.undo && <button type="button" onClick={() => { t.undo(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>Undo</button>}<IconBtn icon={X} label="Dismiss" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} /></div>)}</div>
-    <div class="iris" aria-hidden="true" />
+    {rpg && <div class="grain" aria-hidden="true" />}<div class="iris" aria-hidden="true" />
   </Ctx.Provider>;
 }
 
 function Finder({ onClose, app }) {
   const [q, setQ] = useState(''), [at, setAt] = useState(0); const { g, w, go, edit } = app, s = q.trim().toLowerCase();
   const list = [
-    ...PAGES.map(([k, I]) => ({ t: w(k), sub: 'Page', I, f: () => go(k), alt: k })), { t: w('newTask'), sub: 'Create', I: Plus, f: () => edit('task') },
+    ...PAGES.filter(([k]) => app.rpg || !RPG_ONLY.includes(k)).map(([k, I]) => ({ t: w(k), sub: 'Page', I, f: () => go(k), alt: k })), { t: w('newTask'), sub: 'Create', I: Plus, f: () => edit('task') },
     ...THEMES.map((t) => ({ t: `Theme: ${t.name}`, sub: 'Look', I: Cog, f: () => app.setTheme(t.id) })),
-    ...(s ? [...g.task.map((t) => ({ t: t.title, sub: t.type === 'habit' ? w('habit') : w('Task'), I: ListChecks, f: () => edit('task', t) })), ...g.goal.map((t) => ({ t: t.title, sub: w('goals'), I: Target, f: () => go('goals') })), ...g.reward.map((t) => ({ t: t.name, sub: w('shop'), I: Shop, f: () => go('shop') })), ...g.event.map((t) => ({ t: t.title, sub: t.date, I: CalendarDays, f: () => edit('event', t) }))] : []),
+    ...(s ? [...g.task.map((t) => ({ t: t.title, sub: t.type === 'habit' ? w('habit') : w('Task'), I: ListChecks, f: () => edit('task', t) })), ...g.goal.map((t) => ({ t: t.title, sub: w('goals'), I: Target, f: () => go('goals') })), ...(app.rpg ? g.reward : []).map((t) => ({ t: t.name, sub: w('shop'), I: Shop, f: () => go('shop') })), ...g.event.map((t) => ({ t: t.title, sub: t.date, I: CalendarDays, f: () => edit('event', t) }))] : []),
   ].filter((x) => !s || (x.t + ' ' + (x.alt || '')).toLowerCase().includes(s)).slice(0, 9);
   const run = (x) => { onClose(); x?.f(); };
   return <Modal title="Search" onClose={onClose}><input class="finder" data-first placeholder="Type a page, task or goal" aria-label="Search" value={q} onInput={(e) => { setQ(e.currentTarget.value); setAt(0); }} onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt(Math.min(list.length - 1, at + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(Math.max(0, at - 1)); } if (e.key === 'Enter') run(list[at]); }} />
@@ -179,7 +198,7 @@ function Edit({ kind, value, app, onClose }) {
       { key: 'title', label: 'Name', required: true, hint: 'e.g. 20 minute walk' },
       ...(old ? [] : [{ key: 'type', label: 'Type', type: 'choice', options: [['once', w('once')], ['habit', w('habit') + ' (repeats)']] }]),
       { key: 'date', label: 'Date', type: 'date', required: true, half: true, show: (v) => v.type === 'once' }, { key: 'days', label: 'Repeats on', type: 'days', show: (v) => v.type === 'habit', help: 'Leave empty for every day.' }, { key: 'time', label: 'Time (optional)', type: 'time', half: true },
-      { key: 'diff', label: 'Difficulty', type: 'choice', options: Object.entries(DIFF).map(([k, d]) => [k, `${d.label}, ${d.xp} XP`]) },
+      { key: 'diff', label: app.rpg ? 'Difficulty' : 'Effort', type: 'choice', options: Object.entries(DIFF).map(([k, d]) => [k, app.rpg ? `${d.label}, ${d.xp} XP` : d.label]) },
       { key: 'stat', label: 'Builds', type: 'select', half: true, options: STATS.map((s) => [s, w(s)]) }, { key: 'goal', label: `Part of a ${w('goal')}`, type: 'select', half: true, options: [['', 'None'], ...g.goal.map((x) => [x.id, x.title])] },
       { key: 'notes', label: 'Notes', type: 'area' }], extra: { k: 'task', created: old?.created || today } }),
     goal: () => ({ n: w('goal'), init: { title: '', why: '', due: '', steps: [] }, fields: [{ key: 'title', label: 'Name', required: true, hint: 'e.g. Run a 10K' }, { key: 'why', label: 'Why it matters', type: 'area' }, { key: 'due', label: 'Target date (optional)', type: 'date' }], extra: { k: 'goal' } }),
@@ -187,7 +206,8 @@ function Edit({ kind, value, app, onClose }) {
     reward: () => ({ n: w('reward'), init: { name: '', cost: 50 }, fields: [{ key: 'name', label: 'Name', required: true, hint: 'e.g. Takeaway night' }, { key: 'cost', label: `Price in ${w('coins').toLowerCase()}`, type: 'number', required: true, min: 1, max: 100000, help: `A medium ${w('task')} earns ${DIFF.medium.coins}.` }], extra: { k: 'reward' } }),
     boss: () => ({ n: w('Boss').toLowerCase(), init: { art: '0', name: '', size: 'small' }, fields: [{ key: 'art', label: 'What are you up against?', type: 'select', options: BOSSES.map((b, i) => [String(i), b.name]) }, { key: 'name', label: 'Your own name for it (optional)' }, { key: 'size', label: 'Size', type: 'choice', options: Object.entries(BOSS_SIZE).map(([k, b]) => [k, `${k[0].toUpperCase() + k.slice(1)}, ${b.hp} XP`]), help: 'All XP you earn counts towards it. Bigger ones pay more.' }], extra: { k: 'boss' } }),
     money: () => ({ n: 'entry', init: { dir: 'out', amount: '', cat: 'Food', note: '', date: today }, fields: [{ key: 'dir', label: 'Type', type: 'choice', options: [['out', 'Spent'], ['in', 'Received']] }, { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0.01, max: 1e8, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }, { key: 'cat', label: 'Category', type: 'select', half: true, options: ['Food', 'Home', 'Transport', 'Fun', 'Health', 'Study', 'Shopping', 'Pay', 'Gift', 'Other'].map((x) => [x, x]) }, { key: 'note', label: 'Note', half: true }], extra: { k: 'money' } }),
-    workout: () => ({ n: 'workout', init: { what: '', mins: 30, date: today }, fields: [{ key: 'what', label: 'What did you do?', required: true, hint: 'e.g. Gym, run, football' }, { key: 'mins', label: 'Minutes', type: 'number', required: true, min: 1, max: 1440, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }], extra: { k: 'workout' } }),
+    exercise: () => ({ n: 'exercise', init: { name: '', muscle_group: 'Chest', equipment: 'Machine', category: 'Compound' }, fields: [{ key: 'name', label: 'Name', required: true }, { key: 'muscle_group', label: 'Muscle', type: 'select', half: true, options: MUSCLES.map((x) => [x, x]) }, { key: 'equipment', label: 'Kit', type: 'select', half: true, options: ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Band'].map((x) => [x, x]) }], extra: { k: 'exercise' } }),
+    workout: () => ({ n: 'activity', init: { what: '', mins: 30, date: today }, fields: [{ key: 'what', label: 'What did you do?', required: true, hint: 'e.g. Run, football, yoga' }, { key: 'mins', label: 'Minutes', type: 'number', required: true, min: 1, max: 1440, half: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }], extra: { k: 'workout' } }),
   }[kind]();
   return <Editor title={name(S.n)} fields={S.fields} value={{ ...S.init, ...value }} onClose={onClose} saveLabel={old ? 'Save' : 'Add'} onDelete={old && (() => act.remove(old))}
     onSave={(v) => { if (kind === 'boss') { const b = BOSSES[+v.art]; v = { ...v, art: +v.art, name: v.name || b.name, line: b.line, ...BOSS_SIZE[v.size] }; } act.put({ ...v, ...S.extra }); }} />;

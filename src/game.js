@@ -21,12 +21,13 @@ export const logId = (task, date) => task.type === 'habit' ? `log:${task.id}:${d
 export const isScheduled = (h, date) => date >= h.created && (h.days?.length ? h.days.includes(weekday(date)) : true);
 
 export function derive(items, today) {
-  const by = { task: [], log: [], boss: [], reward: [], buy: [], vital: [], workout: [], money: [], goal: [], event: [] };
+  const by = { task: [], log: [], boss: [], reward: [], buy: [], vital: [], workout: [], money: [], goal: [], event: [], session: [], routine: [], plan: [], block: [], body: [], exercise: [] };
   for (const it of Object.values(items)) if (!it.d && by[it.k]) by[it.k].push(it);
   const profile = items.profile && !items.profile.d ? items.profile : null;
   const logs = by.log.sort((a, b) => a.at - b.at);
   const done = logs.filter((l) => l.type === 'done');
   const habits = by.task.filter((t) => t.type === 'habit' && !t.paused);
+  by.session.sort((a, b) => b.performed_on.localeCompare(a.performed_on) || b.at - a.at);
   const vitals = Object.fromEntries(by.vital.map((v) => [v.date, v]));
 
   // Per-day totals
@@ -98,6 +99,11 @@ export function derive(items, today) {
     .sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.at - b.at);
 
   return { ...by, profile, logs, done, habits, days, stats, xp, ...levelFrom(xp), coins: wallet, hp, knockouts, energy, energyMax, streaks, streak, bosses, boss, vitals, logOf, agenda };
+}
+
+// A finished workout also counts as something done
+export function workoutOutcome(g, s, now = Date.now()) {
+  return { id: `log:session:${s.id}`, k: 'log', session: s.id, title: s.title, stat: 'body', goal: null, date: s.performed_on, at: now, type: 'done', xp: Math.min(100, 20 + 3 * s.total_sets), coins: Math.min(50, 10 + s.total_sets), energy: Math.min(35, g.energy), boss: g.boss?.id || null };
 }
 
 // The history entry written when a task is finished or failed

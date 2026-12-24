@@ -3,7 +3,7 @@ import { STATS } from './game.js';
 export const colorOf = (s) => `var(--c${STATS.indexOf(s) + 1})`;
 
 export function Roll({ value, prefix = '', suffix = '' }) { // digits that spin into place
-  const s = Math.round(value).toLocaleString('en-US');
+  const s = value.toLocaleString('en-US', { maximumFractionDigits: 1 });
   return <span class="roll" role="text" aria-label={prefix + s + suffix}>{prefix}{[...s].map((c, i) => /\d/.test(c)
     ? <span class="dig" key={s.length - i} aria-hidden="true"><i style={{ '--d': +c, '--w': i }}>{'0123456789'.split('').map((n) => <b key={n}>{n}</b>)}</i></span>
     : <span key={'c' + (s.length - i)} aria-hidden="true">{c}</span>)}{suffix}</span>;
