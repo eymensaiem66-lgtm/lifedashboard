@@ -43,10 +43,10 @@ function showMain() { if (!win || win.isDestroyed()) return open(); if (win.isMi
 function openCapture() {
   if (capture && !capture.isDestroyed()) { if (capture.isVisible()) return capture.hide(); } else {
     capture = new BrowserWindow({ width: 660, height: 196, show: false, frame: false, transparent: true, resizable: false, maximizable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Quick add', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
-    capture.on('blur', () => capture.hide()); guard(capture); capture.loadURL('app://lifedeck/capture.html');
+    capture.on('blur', () => capture.hide()); capture.on('close', (e) => { if (!quitting) { e.preventDefault(); capture.hide(); } }); capture.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && k.key === 'Escape') { e.preventDefault(); capture.hide(); } }); guard(capture); capture.loadURL('app://lifedeck/capture.html');
   }
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; capture.setPosition(Math.round(d.x + (d.width - 660) / 2), Math.round(d.y + d.height * .24));
-  const go = () => { capture.show(); capture.focus(); }; if (capture.webContents.isLoading()) capture.webContents.once('did-finish-load', go); else go();
+  const go = () => { capture.show(); capture.moveTop(); capture.focus(); capture.webContents.focus(); }; if (capture.webContents.isLoading()) capture.webContents.once('did-finish-load', go); else go();
 }
 function guard(w) {
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
