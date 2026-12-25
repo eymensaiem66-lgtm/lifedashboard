@@ -62,7 +62,7 @@ footer{border-top:1px solid #4a2c2a;padding:34px 0 60px;color:#cbb8b1;font-size:
 <footer><div class="in"><h2>Your email and your rights</h2><p>We ask for your email so we can tell you when ACRION OS launches, and we use it for nothing else. It’s stored with Google Firebase and isn’t sold or shared. You agree to this by joining, and you can change your mind at any time.</p><p id="contact"></p></div></footer>
 <script src="config.js"></script>
 <script>{
-const W = window.WAITLIST || {}, live = !!(W.projectId && W.apiKey);
+const W = window.WAITLIST || {}, live = !!(W.projectId && W.apiKey && W.contact);
 const c = document.getElementById('contact');
 if (W.contact) { c.append('To be removed or see what’s held about you, write to '); const a = document.createElement('a'); a.href = 'mailto:' + W.contact; a.textContent = W.contact; c.append(a, '. You can also complain to your data protection authority. In Ireland that’s the Data Protection Commission.'); }
 else c.textContent = 'Owner: add a contact email in config.js before sharing this page.';
