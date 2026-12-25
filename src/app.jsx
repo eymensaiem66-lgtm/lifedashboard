@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { LayoutDashboard, ListChecks, CalendarDays, Target, Swords, UserRound, Store as Shop, HeartPulse, Wallet, Settings as Cog, Plus, Search, PanelLeft, Ellipsis, Zap, Heart, Coins, X, Cloud, CloudOff, RefreshCw, Dumbbell, DoorOpen, CalendarCheck, Star } from 'lucide-preact';
+import { LayoutDashboard, ListChecks, CalendarDays, Target, Swords, UserRound, Store as Shop, HeartPulse, Wallet, Settings as Cog, Plus, Search, PanelLeft, Ellipsis, Zap, Heart, Coins, X, Cloud, CloudOff, RefreshCw, Dumbbell, DoorOpen, CalendarCheck, Star, Grid3x3 } from 'lucide-preact';
 import { Store, uid, pref } from './store.js';
 import { readForge } from './fitness/import.js';
 import { GROUPS as MUSCLES } from './fitness/library.js';
@@ -23,15 +23,17 @@ import { Tasks, Calendar, Goals } from './pages/plan.jsx';
 import { Challenges, Hero, Rewards } from './pages/play.jsx';
 import { Wellbeing, Settings } from './pages/life.jsx';
 import { Fitness } from './pages/fitness.jsx';
+import { Habits } from './pages/habits.jsx';
+import { PlusMenu } from './plus.jsx';
 import { Welcome } from './pages/welcome.jsx';
 
 const store = new Store(pref.get('scope', 'guest'));
 const PREVIEW = __PREVIEW__;
 const PAGES = [
-  ['home', LayoutDashboard, Dashboard], ['tasks', ListChecks, Tasks], ['calendar', CalendarDays, Calendar], ['goals', Target, Goals], ['review', CalendarCheck, Review],
+  ['home', LayoutDashboard, Dashboard], ['tasks', ListChecks, Tasks], ['habits', Grid3x3, Habits], ['calendar', CalendarDays, Calendar], ['goals', Target, Goals], ['review', CalendarCheck, Review],
   ['boss', Swords, Challenges], ['hero', UserRound, Hero], ['shop', Shop, Rewards], ['fitness', Dumbbell, Fitness], ['logs', HeartPulse, Wellbeing], ['money', Wallet, Money], ['settings', Cog, Settings],
 ];
-const GROUPS = [['Plan', ['home', 'tasks', 'calendar', 'goals', 'review']], ['Play', ['boss', 'hero', 'shop']], ['Life', ['fitness', 'logs', 'money']]];
+const GROUPS = [['Plan', ['home', 'tasks', 'habits', 'calendar', 'goals', 'review']], ['Play', ['boss', 'hero', 'shop']], ['Life', ['fitness', 'logs', 'money']]];
 const RPG_ONLY = ['boss', 'hero', 'shop']; // XP, rewards and everything built on them live on the RPG side only
 const savedTheme = () => { const t = pref.get('theme', 'ember'); return THEMES.some((x) => x.id === t) ? t : t === 'neon' ? 'corp' : 'ember'; };
 const pageFromHash = () => PAGES.find(([k]) => '#' + k === location.hash.replace('#system', '#settings'))?.[0] || 'home';
@@ -44,7 +46,7 @@ export function App() {
   const [theme, setThemeState] = useState(savedTheme);
   const [slim, setSlim] = useState(() => pref.get('slim', false));
   const [toasts, setToasts] = useState([]);
-  const [editing, setEditing] = useState(null), [adding, setAdding] = useState(() => location.hash === '#add');
+  const [editing, setEditing] = useState(null), [adding, setAdding] = useState(() => location.hash === '#add'), [plus, setPlus] = useState(null);
   const [finding, setFinding] = useState(false), [more, setMore] = useState(false);
   const [cloudState, setCloudState] = useState({ status: 'off' });
   const [bg, setBg] = useState(null);
@@ -57,7 +59,7 @@ export function App() {
   useEffect(() => { const f = () => { if (location.hash === '#add') setAdding(true); else setPage(pageFromHash()); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const toast = useCallback((text, o = {}) => { const id = uid(); setToasts((t) => [...t.slice(-1), { id, text, ...o }]); setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), o.big ? 5000 : 4200); }, []);
   const setTheme = useCallback((t) => { setThemeState(t); pref.set('theme', t); pref.set(familyOf(t) === 'glass' ? 'glass' : 'game', t); }, []);
-  useEffect(() => { const r = document.documentElement; r.dataset.skin = theme; r.dataset.family = css; document.querySelector('meta[name=theme-color]')?.setAttribute('content', { ember: '#7d4b38', tide: '#0c6f86', corp: '#070405', coast: '#2b1142' }[theme]); }, [theme]);
+  useEffect(() => { const r = document.documentElement; r.dataset.skin = theme; r.dataset.family = css; document.querySelector('meta[name=theme-color]')?.setAttribute('content', { ember: '#7d4b38', tide: '#0c6f86', corp: '#070405', coast: '#2b1142', noir: '#030303' }[theme]); }, [theme]);
   const loadBg = useCallback(async () => { const b = await media.get('bg:' + theme) || (theme === 'corp' ? await media.get('bg:neon') : null); setBg((old) => { if (old) URL.revokeObjectURL(old); return b ? URL.createObjectURL(b) : null; }); }, [theme]);
   useEffect(() => { loadBg(); }, [loadBg]);
 
@@ -170,10 +172,11 @@ export function App() {
   const C = cloudState.status === 'error' || cloudState.status === 'offline' ? CloudOff : cloudState.status === 'saving' || cloudState.status === 'connecting' ? RefreshCw : Cloud;
 
   return <Ctx.Provider value={app}>
-    <div class="backdrop" aria-hidden="true">{bg ? <img src={bg} alt="" /> : theme === 'ember' ? <Room /> : theme === 'tide' ? <Tide /> : theme === 'coast' ? <CoastSky /> : <div class="corpbg"><KanjiText t="閻魔" down class="bigjp" /></div>}</div>
+    <div class="backdrop" aria-hidden="true">{bg ? <img src={bg} alt="" /> : theme === 'ember' ? <Room /> : theme === 'tide' ? <Tide /> : theme === 'noir' ? <div class="noirbg" /> : theme === 'coast' ? <CoastSky /> : <div class="corpbg"><KanjiText t="閻魔" down class="bigjp" /></div>}</div>
     <div class={cx('shell', slim && 'slim')}>
       <aside class="side">
         <div class="brand"><Logo /><b>ACRION OS</b><IconBtn icon={PanelLeft} label={slim ? 'Expand menu' : 'Collapse menu'} onClick={() => { setSlim(!slim); pref.set('slim', !slim); }} /></div>
+        {css === 'noir' && <button type="button" class="plusbtn" aria-label="Add something" aria-haspopup="menu" aria-expanded={!!plus} onClick={(e) => setPlus(e.currentTarget)}><Plus size={22} /><span>Add</span></button>}
         <nav aria-label="Main">{GROUPS.map(([t, all]) => [t, all.filter(shown)]).filter(([, ks]) => ks.length).map(([t, ks]) => <div key={t}><h3>{t}</h3>{ks.map((k) => navBtn(k))}</div>)}</nav>
         <span class="grow" /><button type="button" class="nav swap" title={rpg ? 'Leave RPG mode' : 'RPG mode'} onClick={() => setTheme(rpg ? pref.get('glass', 'ember') : pref.get('game', 'corp'))}>{rpg ? <DoorOpen size={18} /> : <Swords size={18} />}<span>{rpg ? 'Leave RPG mode' : 'RPG mode'}</span></button>{navBtn('settings')}
         <button type="button" class="me" onClick={() => go(rpg ? 'hero' : 'settings')} aria-label={rpg ? w('hero') : 'Your profile'}><Avatar size={36} /><span><b>{g.profile?.name || 'You'}</b><small>{rpg ? `${w('level')} ${g.level}, ${g.into}/${g.need} XP` : `${g.streak} day streak`}</small></span></button>
@@ -187,9 +190,10 @@ export function App() {
         </div>
         <div class="page" key={page + theme}><Page /></div>
       </main>
-      <div class="tabbar" role="navigation" aria-label="Main">{['home', 'tasks'].map((k) => navBtn(k))}<button type="button" class="fab" aria-label="Quick add" onClick={() => setAdding(true)}><Plus size={24} /></button>{navBtn(rpg ? 'hero' : 'fitness')}<button type="button" class="nav" aria-current={!['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(page) ? 'page' : undefined} onClick={() => setMore(true)}><Ellipsis size={18} /><span>More</span></button></div>
+      <div class="tabbar" role="navigation" aria-label="Main">{['home', 'tasks'].map((k) => navBtn(k))}<button type="button" class="fab" aria-label="Quick add" onClick={(e) => css === 'noir' ? setPlus(e.currentTarget) : setAdding(true)}><Plus size={24} /></button>{navBtn(rpg ? 'hero' : 'fitness')}<button type="button" class="nav" aria-current={!['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(page) ? 'page' : undefined} onClick={() => setMore(true)}><Ellipsis size={18} /><span>More</span></button></div>
     </div>
     {more && <Modal title="Go to" onClose={() => setMore(false)}><div class="moregrid">{PAGES.filter(([k]) => shown(k) && !['home', 'tasks', rpg ? 'hero' : 'fitness'].includes(k)).map(([k, I]) => <button type="button" key={k} onClick={() => go(k)}><I size={22} />{w(k)}</button>)}<button type="button" onClick={() => { setMore(false); setTheme(rpg ? pref.get('glass', 'ember') : pref.get('game', 'corp')); }}>{rpg ? <DoorOpen size={22} /> : <Swords size={22} />}{rpg ? 'Leave RPG' : 'RPG mode'}</button></div></Modal>}
+    {plus && <PlusMenu from={plus} w={w} edit={edit} quick={() => setAdding(true)} onClose={() => setPlus(null)} />}
     {finding && <Finder onClose={() => setFinding(false)} app={app} />}
     {adding && <Modal title="Quick add" onClose={() => { setAdding(false); if (location.hash === '#add') go(page); }}><CaptureBox today={today} w={w} onSave={(p) => { setAdding(false); act.capture(p); }}>{(p) => <div class="row capmore"><Btn kind="ghost" onClick={() => { setAdding(false); const K = p && ['task', 'event', 'money', 'workout'].includes(p.kind) ? p.kind : 'task'; edit(K, p?.kind === K ? p.value : {}); }}>Use the full form</Btn></div>}</CaptureBox></Modal>}
     {editing && <Edit {...editing} app={app} onClose={() => setEditing(null)} />}
@@ -215,13 +219,14 @@ function Edit({ kind, value, app, onClose }) {
   const { g, w, act, today } = app, old = value.id ? value : null;
   const name = (n) => old ? `Edit ${n}` : `New ${n}`;
   const S = {
-    task: () => ({ n: w('task'), init: { type: 'once', diff: 'medium', stat: 'mind', date: today, time: '', days: [], goal: '', notes: '', title: '' }, fields: [
+    task: () => ({ n: value.type === 'habit' ? w('habit').toLowerCase() : w('task'), init: { type: 'once', diff: 'medium', stat: 'mind', date: today, time: '', days: [], goal: '', notes: '', title: '', color: '', target: '', created: today }, fields: [
       { key: 'title', label: 'Name', required: true, hint: 'e.g. 20 minute walk' },
       ...(old ? [] : [{ key: 'type', label: 'Type', type: 'choice', options: [['once', w('once')], ['habit', w('habit') + ' (repeats)']] }]),
       { key: 'date', label: 'Date', type: 'date', required: true, half: true, show: (v) => v.type === 'once' }, { key: 'days', label: 'Repeats on', type: 'days', show: (v) => v.type === 'habit', help: 'Leave empty for every day.' }, { key: 'time', label: 'Time (optional)', type: 'time', half: true },
       { key: 'diff', label: app.rpg ? 'Difficulty' : 'Effort', type: 'choice', options: Object.entries(DIFF).map(([k, d]) => [k, app.rpg ? `${d.label}, ${d.xp} XP` : d.label]) },
       { key: 'stat', label: 'Builds', type: 'select', half: true, options: STATS.map((s) => [s, w(s)]) }, { key: 'goal', label: `Part of a ${w('goal')}`, type: 'select', half: true, options: [['', 'None'], ...g.goal.map((x) => [x.id, x.title])] },
-      { key: 'notes', label: 'Notes', type: 'area' }], extra: { k: 'task', created: old?.created || today } }),
+      { key: 'color', label: 'Colour', type: 'color', show: (v) => v.type === 'habit' }, { key: 'target', label: 'Goal in total (optional)', type: 'number', min: 1, max: 100000, half: true, hint: 'e.g. 100', show: (v) => v.type === 'habit' }, { key: 'created', label: 'Started on', type: 'date', required: true, half: true, show: (v) => v.type === 'habit' },
+      { key: 'notes', label: 'Notes', type: 'area' }], extra: { k: 'task' } }),
     goal: () => ({ n: w('goal'), init: { title: '', why: '', due: '', steps: [] }, fields: [{ key: 'title', label: 'Name', required: true, hint: 'e.g. Run a 10K' }, { key: 'why', label: 'Why it matters', type: 'area' }, { key: 'due', label: 'Target date (optional)', type: 'date' }], extra: { k: 'goal' } }),
     event: () => ({ n: 'event', init: { title: '', date: today, time: '' }, fields: [{ key: 'title', label: 'Name', required: true }, { key: 'date', label: 'Date', type: 'date', required: true, half: true }, { key: 'time', label: 'Time (optional)', type: 'time', half: true }], extra: { k: 'event' } }),
     reward: () => ({ n: w('reward'), init: { name: '', cost: 50 }, fields: [{ key: 'name', label: 'Name', required: true, hint: 'e.g. Takeaway night' }, { key: 'cost', label: `Price in ${w('coins').toLowerCase()}`, type: 'number', required: true, min: 1, max: 100000, help: `A medium ${w('task')} earns ${DIFF.medium.coins}.` }], extra: { k: 'reward' } }),
