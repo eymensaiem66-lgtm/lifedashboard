@@ -4,6 +4,7 @@ import { Check, Dumbbell, Brain, Hammer, Users, Banknote, Sparkles, X, Flame, Cl
 import { Portrait } from './art.jsx';
 import { DIFF } from './game.js';
 import { relDay } from './dates.js';
+import { COLORS } from './habits.js';
 export const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 export const STAT_ICON = { body: Dumbbell, mind: Brain, craft: Hammer, social: Users, wealth: Banknote, spirit: Sparkles };
@@ -51,9 +52,10 @@ export function Editor({ title, fields, value, onSave, onDelete, onClose, saveLa
   return <Modal title={title} onClose={onClose}><form class="form" onSubmit={submit} noValidate>
     {fields.filter((f) => !f.show || f.show(v)).map((f, i) => { const id = 'f-' + f.key, p = { id, value: v[f.key] ?? '', onInput: (e) => up(f.key, e.currentTarget.value), 'data-first': i === 0 ? true : undefined, placeholder: f.hint, 'aria-invalid': err?.[0] === f.key || undefined };
       return <div class={cx('field', f.half && 'half')} key={f.key}>
-        {['choice', 'days', 'steps'].includes(f.type) ? <span class="lab">{f.label}</span> : <label for={id}>{f.label}</label>}
+        {['choice', 'days', 'steps', 'color'].includes(f.type) ? <span class="lab">{f.label}</span> : <label for={id}>{f.label}</label>}
         {f.type === 'choice' ? <Seg label={f.label} value={v[f.key]} onChange={(x) => up(f.key, x)} options={f.options} />
           : f.type === 'select' ? <select {...p} onInput={undefined} onChange={(e) => up(f.key, e.currentTarget.value)}>{f.options.map(([o, t]) => <option key={o} value={o}>{t}</option>)}</select>
+          : f.type === 'color' ? <div class="swatches" role="group" aria-label={f.label}>{COLORS.map(([c, n]) => <button type="button" key={n} aria-label={n} title={n} aria-pressed={(v[f.key] || '') === c} style={c ? { '--sw': c } : undefined} onClick={() => up(f.key, c)}>{(v[f.key] || '') === c && <Check size={16} />}</button>)}</div>
           : f.type === 'area' ? <textarea {...p} rows={3} />
           : f.type === 'days' ? <div class="days">{DAYS.map(([d, t]) => <button type="button" key={d} aria-label={DAYN[d]} aria-pressed={v.days?.includes(d)} onClick={() => up('days', v.days?.includes(d) ? v.days.filter((x) => x !== d) : [...(v.days || []), d])}>{t}</button>)}</div>
           : <input {...p} type={f.type || 'text'} inputMode={f.type === 'number' ? 'decimal' : undefined} step="any" maxLength={f.type ? undefined : 120} />}

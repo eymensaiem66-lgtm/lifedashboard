@@ -1,6 +1,6 @@
 {
   "name": "acrion-os",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Your life dashboard",
   "main": "electron/main.cjs",
   "scripts": {
@@ -60,5 +60,8 @@
     "portable": {
       "artifactName": "ACRION-OS-Portable-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1"
   }
 }

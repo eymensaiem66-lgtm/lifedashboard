@@ -10,14 +10,13 @@ export function Tasks() {
   const pass = (t) => !stat || t.stat === stat;
   const upcoming = g.task.filter((t) => t.type === 'once' && t.date > today && !g.logOf(t, t.date) && pass(t)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const past = g.logs.filter((l) => !stat || l.stat === stat).slice(-60).reverse();
-  const none = (t) => <Empty icon={ListChecks} title={t}><Btn kind="main" icon={Plus} onClick={() => edit('task', tab === 'habits' ? { type: 'habit' } : tab === 'next' ? { date: addDays(today, 1) } : {})}>{w('newTask')}</Btn></Empty>;
-  const now = agendaToday.filter(pass), hab = g.task.filter((t) => t.type === 'habit' && pass(t));
+  const none = (t) => <Empty icon={ListChecks} title={t}><Btn kind="main" icon={Plus} onClick={() => edit('task', tab === 'next' ? { date: addDays(today, 1) } : {})}>{w('newTask')}</Btn></Empty>;
+  const now = agendaToday.filter(pass);
   return <><Title sub={`${now.filter((t) => !g.logOf(t, today)).length} left today`}>{w('tasks')}</Title>
-    <div class="filters"><Seg label="Show" value={tab} onChange={setTab} options={[['today', 'Today'], ['next', 'Upcoming'], ['habits', 'Repeating'], ['past', 'History']]} /><select aria-label="Area" value={stat} onChange={(e) => setStat(e.currentTarget.value)}><option value="">All areas</option>{STATS.map((s) => <option key={s} value={s}>{w(s)}</option>)}</select></div>
+    <div class="filters"><Seg label="Show" value={tab} onChange={setTab} options={[['today', 'Today'], ['next', 'Upcoming'], ['past', 'History']]} /><select aria-label="Area" value={stat} onChange={(e) => setStat(e.currentTarget.value)}><option value="">All areas</option>{STATS.map((s) => <option key={s} value={s}>{w(s)}</option>)}</select></div>
     <Card>
       {tab === 'today' && (now.length ? <ul class="tasks">{now.map((t) => <TaskRow key={t.id} task={t} date={today} />)}</ul> : none('Nothing here for today'))}
       {tab === 'next' && (upcoming.length ? <ul class="tasks">{upcoming.map((t) => <TaskRow key={t.id} task={t} date={t.date} />)}</ul> : none('Nothing coming up'))}
-      {tab === 'habits' && (hab.length ? <ul class="habits">{hab.map((t) => <li key={t.id} class={t.paused ? 'off' : ''}><button type="button" class="hb" onClick={() => edit('task', t)}><b>{t.title}</b><small>{t.paused ? 'Paused' : `${g.streaks[t.id]} in a row`}</small></button><div class="heat" role="img" aria-label={`${g.done.filter((l) => l.task === t.id && l.date > addDays(today, -28)).length} times in the last 4 weeks`}>{Array.from({ length: 28 }, (_, i) => addDays(today, i - 27)).map((k) => <i key={k} class={cx(g.logOf(t, k)?.type, k === today && 'now')} title={fmt(k)} />)}</div></li>)}</ul> : none('No repeating ones yet'))}
       {tab === 'past' && (past.length ? <ul class="past">{past.map((l) => <li key={l.id} class={l.type}><span>{l.type === 'done' ? <Check size={15} /> : <X size={15} />}</span><b>{l.title}</b><small>{relDay(l.date, today)}</small><em>{l.type === 'done' ? (rpg ? `+${l.xp} XP` : 'Done') : w('failed')}</em></li>)}</ul> : none('Nothing finished yet'))}
     </Card></>;
 }

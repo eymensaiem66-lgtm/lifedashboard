@@ -9,6 +9,7 @@ A life dashboard: tasks, repeating habits, goals, a calendar, fitness, wellbeing
 - **Quick add** files a typed line like "gym tomorrow 6pm" or "spent 12.50 on lunch". On Windows, press Ctrl + Shift + Space from anywhere.
 - **Calendars** from Google, Apple or Outlook appear by link in the Windows app, or from a file anywhere.
 - **Reminders** keep working on Windows with the window closed. For phones, Settings can make a file your phone's calendar opens.
+- **Habits** each get their own colour and a GitHub-style heatmap. Open one for its streak, longest run, usual time, goal and records, or to correct a past day.
 - **Weekly review, bills, subscriptions and savings goals** are built in.
 
 It used to be called LifeDeck. Saved data moves across by itself.
@@ -88,4 +89,4 @@ Backgrounds you add and progress photos stay on the device and never sync.
 
 ## Credits
 
-Body map: [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) (MIT). Calendar reading: [ical.js](https://github.com/kewisch/ical.js) (MPL 2.0). Fonts: Archivo, Geist, Instrument Serif, Chakra Petch, Michroma and Noto Sans JP (SIL Open Font License).
+Body map: [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) (MIT). Calendar reading: [ical.js](https://github.com/kewisch/ical.js) (MPL 2.0). Fonts: Archivo, Plus Jakarta Sans, Geist, Instrument Serif, Chakra Petch, Michroma and Noto Sans JP (SIL Open Font License).
