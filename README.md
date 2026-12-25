@@ -37,7 +37,9 @@ In Forge, open **Export**, choose **JSON** and download it. In ACRION OS, go to 
 4. **Firestore Database:** create a database in production mode. Pick a location near you.
 5. **Firestore Database > Rules:** replace what's there with the contents of `firestore.rules`, then publish. This is what keeps each person's data private from other users.
 6. **Project settings > General > Your apps:** add a **Web** app and copy the `firebaseConfig` block.
-7. Paste it into ACRION OS under **Settings > Account and sync**, or put it in `src/firebase-config.js` so every copy of the app has it built in. Do the second one for the phone version.
+7. Put its values in `src/firebase-config.js`, so every copy of the app has sync built in. **This is already done for the `acrionos` project.**
+
+Use **Firestore Database**, not Realtime Database. They look alike, and the rules only work in the first.
 
 The settings in that block identify your project. They are not passwords.
 
@@ -52,7 +54,7 @@ The settings in that block identify your project. They are not passwords.
 It lives in `public/waitlist` and is published with the web version at `/waitlist/`. Before you share it:
 
 1. Set up Firebase (above) and publish `firestore.rules`, which lets the page add emails but never read them.
-2. Fill in `projectId`, `apiKey` and `contact` in `public/waitlist/config.js`.
+2. Fill in `contact` in `public/waitlist/config.js`. Signups stay off until you do.
 3. Signups appear in the Firebase console under **Firestore Database > waitlist**.
 
 GitHub Pages isn't meant for running a business. Move to Firebase Hosting, which is free to start, before you sell anything.
