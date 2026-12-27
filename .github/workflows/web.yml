@@ -1,22 +1,29 @@
 name: Phone and web version
-# Publishes to GitHub Pages. First turn it on: repo Settings > Pages > Source > GitHub Actions.
+# Publishes to https://acrionos.web.app on every push to main.
+# Needs one repository secret, FIREBASE_SERVICE_ACCOUNT. The README says where to get it.
 on:
   push: { branches: [main] }
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: true }
+permissions: { contents: read }
+concurrency: { group: web, cancel-in-progress: true }
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    env:
+      KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
+      - name: Check the Firebase key is there
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret first: Settings > Secrets and variables > Actions."; exit 1; fi
+          echo "$KEY" | jq -e '.project_id == "acrionos" and .private_key and .client_email' >/dev/null || { echo "::error::FIREBASE_SERVICE_ACCOUNT should hold the whole key file for the acrionos project, from { to }."; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
-      - id: d
-        uses: actions/deploy-pages@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: acrionos
+          channelId: live

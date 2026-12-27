@@ -33,7 +33,7 @@ In Forge, open **Export**, choose **JSON** and download it. In ACRION OS, go to 
 
 1. Go to https://console.firebase.google.com and create a project. You can say no to Analytics.
 2. **Authentication > Sign-in method:** turn on **Google**.
-3. **Authentication > Settings > Authorized domains:** make sure `localhost` is listed (the Windows app needs it). Add `eymensaiem66-lgtm.github.io` if you use the phone version.
+3. **Authentication > Settings > Authorized domains:** make sure `localhost` is listed (the Windows app needs it). The phone version's address, `acrionos.web.app`, is there already.
 4. **Firestore Database:** create a database in production mode. Pick a location near you.
 5. **Firestore Database > Rules:** replace what's there with the contents of `firestore.rules`, then publish. This is what keeps each person's data private from other users.
 6. **Project settings > General > Your apps:** add a **Web** app and copy the `firebaseConfig` block.
@@ -45,9 +45,13 @@ The settings in that block identify your project. They are not passwords.
 
 ## Get it on your phone
 
-1. In this repo: **Settings > Pages > Source > GitHub Actions**. Pages on a private repo needs a paid GitHub plan. A public repo is free; it shows the code, never your data.
-2. Run **Actions > Phone and web version**.
-3. Open `https://eymensaiem66-lgtm.github.io/lifedashboard/` on your phone, then **Add to Home Screen**.
+The web version is published to `https://acrionos.web.app` by Firebase Hosting, so this repo can stay private. To set it up once:
+
+1. Firebase console: open **Hosting** and press **Get started**. Skip through its steps.
+2. Firebase console: **Project settings > Service accounts > Generate new private key**. This file is a real secret. Never commit it or share it.
+3. This repo: **Settings > Secrets and variables > Actions > New repository secret**. Name it `FIREBASE_SERVICE_ACCOUNT`, paste the whole file as the value, then delete the file from your computer.
+4. Run **Actions > Phone and web version**. After that, every push to `main` updates it.
+5. Open `https://acrionos.web.app` in Safari, then **Share > Add to Home Screen**.
 
 ## The waitlist page
 
@@ -56,8 +60,6 @@ It lives in `public/waitlist` and is published with the web version at `/waitlis
 1. Set up Firebase (above) and publish `firestore.rules`, which lets the page add emails but never read them.
 2. Fill in `contact` in `public/waitlist/config.js`. Signups stay off until you do.
 3. Signups appear in the Firebase console under **Firestore Database > waitlist**.
-
-GitHub Pages isn't meant for running a business. Move to Firebase Hosting, which is free to start, before you sell anything.
 
 ## Work on it
 

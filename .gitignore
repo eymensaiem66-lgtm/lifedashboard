@@ -6,3 +6,7 @@ electron/auth/
 .DS_Store
 *.log
 check/
+
+# Firebase private keys must never be committed
+*firebase-adminsdk*.json
+*service-account*.json
