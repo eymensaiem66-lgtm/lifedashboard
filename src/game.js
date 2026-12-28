@@ -22,7 +22,7 @@ export const logId = (task, date) => task.type === 'habit' ? `log:${task.id}:${d
 export const isScheduled = (h, date) => date >= h.created && (h.days?.length ? h.days.includes(weekday(date)) : true);
 
 export function derive(items, today) {
-  const by = { task: [], log: [], boss: [], reward: [], buy: [], vital: [], workout: [], money: [], goal: [], event: [], session: [], routine: [], plan: [], block: [], body: [], exercise: [], cal: [], bill: [], paid: [], pot: [], save: [], review: [] };
+  const by = { task: [], log: [], boss: [], reward: [], buy: [], vital: [], workout: [], money: [], goal: [], event: [], session: [], routine: [], plan: [], block: [], body: [], exercise: [], cal: [], bill: [], paid: [], pot: [], save: [], review: [], project: [], client: [] };
   for (const it of Object.values(items)) if (!it.d && by[it.k]) by[it.k].push(it);
   const profile = items.profile && !items.profile.d ? items.profile : null;
   const logs = by.log.sort((a, b) => a.at - b.at);
@@ -31,10 +31,16 @@ export function derive(items, today) {
   by.session.sort((a, b) => b.performed_on.localeCompare(a.performed_on) || b.at - a.at);
   const vitals = Object.fromEntries(by.vital.map((v) => [v.date, v]));
 
-  // Outside calendars and bill dates join the person's own events, marked so they can't be edited here
+  // Money that belongs to a project is kept apart from personal money
+  const biz = by.money.filter((m) => m.project); by.money = by.money.filter((m) => !m.project);
+  const projects = Object.fromEntries(by.project.map((p) => [p.id, p])), running = (p) => p && p.status !== 'paused' && p.status !== 'done';
+
+  // Outside calendars, project dates and bill dates join the person's own events, marked so they can't be edited here
   const isPaid = (id) => !!items[id] && !items[id].d;
   const event = [...by.event, ...by.cal.filter((c) => !c.hidden).flatMap((c) => (c.events || []).map((e) => ({ id: `${c.id}:${e.u}`, k: 'event', title: e.t, date: e.d, time: e.h || '', end: e.e, where: e.w, ext: c.name || 'your calendar' }))),
-    ...by.bill.flatMap((b) => dues(b, addDays(today, -45), addDays(today, 75), isPaid).filter((d) => !b.stopped || d.date <= b.stopped).map((d) => ({ id: `due:${b.id}:${d.date}`, k: 'event', title: `${b.name} ${d.paid ? 'paid' : 'due'}`, date: d.date, time: '', ext: 'bill' })))];
+    ...by.bill.flatMap((b) => dues(b, addDays(today, -45), addDays(today, 75), isPaid).filter((d) => !b.stopped || d.date <= b.stopped).map((d) => ({ id: `due:${b.id}:${d.date}`, k: 'event', title: `${b.name} ${d.paid ? 'paid' : 'due'}`, date: d.date, time: '', ext: 'bill' }))),
+    ...by.project.filter(running).flatMap((p) => (p.steps || []).filter((s) => s.due && !s.done).map((s) => ({ id: `ms:${p.id}:${s.id}`, k: 'event', title: `${p.name}: ${s.t}`, date: s.due, time: '', ext: 'project', project: p.id }))),
+    ...by.client.filter((c) => c.next && c.stage !== 'past' && running(projects[c.project])).map((c) => ({ id: `follow:${c.id}`, k: 'event', title: `Follow up with ${c.name}`, date: c.next, time: '', ext: 'project', project: c.project }))];
 
   // Per-day totals
   const days = {};
@@ -101,13 +107,13 @@ export function derive(items, today) {
   const logOf = (t, date) => { const l = items[logId(t, date)]; return l && !l.d ? l : null; };
   const agenda = (date) => by.task.filter((t) => t.type === 'habit'
     ? !t.paused && isScheduled(t, date)
-    : t.date === date || (date === today && t.date < today && !logOf(t)) || (logOf(t)?.date === date))
+    : t.date === date || (date === today && t.date && t.date < today && !logOf(t)) || (logOf(t)?.date === date))
     .sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.at - b.at);
 
   // Heat: what's overdue or failed today, from 0 to 5
-  const heat = Math.min(5, by.task.filter((t) => t.type === 'once' && t.date < today && !logOf(t)).length + (days[today]?.failed || 0));
+  const heat = Math.min(5, by.task.filter((t) => t.type === 'once' && t.date && t.date < today && !logOf(t)).length + (days[today]?.failed || 0));
 
-  return { ...by, event, isPaid, heat, profile, logs, done, habits, days, stats, xp, ...levelFrom(xp), coins: wallet, hp, knockouts, energy, energyMax, streaks, streak, bosses, boss, vitals, logOf, agenda };
+  return { ...by, event, biz, projects, isPaid, heat, profile, logs, done, habits, days, stats, xp, ...levelFrom(xp), coins: wallet, hp, knockouts, energy, energyMax, streaks, streak, bosses, boss, vitals, logOf, agenda };
 }
 
 // A finished workout also counts as something done
@@ -118,7 +124,7 @@ export function workoutOutcome(g, s, now = Date.now()) {
 // The history entry written when a task is finished or failed
 export function outcome(g, task, date, type, now = Date.now()) {
   const d = DIFF[task.diff] || DIFF.medium;
-  const base = { id: logId(task, date), k: 'log', task: task.id, title: task.title, stat: task.stat, goal: task.goal || null, date, at: now, type };
+  const base = { id: logId(task, date), k: 'log', task: task.id, title: task.title, stat: task.stat, goal: task.goal || null, project: task.project || null, date, at: now, type };
   if (type === 'fail') return { ...base, hurt: d.hurt };
   const bonus = 1 + Math.min(0.5, 0.1 * Math.floor((g.streaks[task.id] || 0) / 7));
   const tired = g.energy < d.energy;

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Plus, Wallet, Pencil, Trash2, ArrowDownLeft, ArrowUpRight, Check, PiggyBank, Receipt, Repeat, Undo2, CircleStop, Play } from 'lucide-preact';
+import { Plus, Wallet, Pencil, Trash2, ArrowDownLeft, ArrowUpRight, Check, PiggyBank, Receipt, Repeat, Undo2, CircleStop, Play, FolderKanban } from 'lucide-preact';
 import { useApp, Card, Btn, Empty, Menu, Seg, Meter, cx } from '../ui.jsx';
 import { Bars } from '../charts.jsx';
 import { fmt, relDay, parseKey, keyOf, addDays } from '../dates.js';
@@ -14,11 +14,12 @@ export function Money() {
     <div class="filters"><Seg label="Money section" value={tab} onChange={(t) => { setTab(t); pref.set('money-tab', t); }} options={[['all', 'Overview'], ['bills', 'Bills'], ['pots', 'Savings']]} /></div><T money={money} cur={cur} /></>;
 }
 function Overview({ money, cur }) {
-  const { g, act, edit, today } = useApp(); const m = today.slice(0, 7);
+  const { g, w, go, act, edit, today } = useApp(); const m = today.slice(0, 7), bz = g.biz.filter((x) => x.date.slice(0, 7) === m), profit = bz.reduce((n, x) => n + (x.dir === 'in' ? x.amount : -x.amount), 0);
   const mine = g.money.filter((x) => x.date.slice(0, 7) === m), sum = (l, d) => l.filter((x) => x.dir === d).reduce((n, x) => n + x.amount, 0), inn = sum(mine, 'in'), out = sum(mine, 'out');
   const cats = Object.entries(mine.filter((x) => x.dir === 'out').reduce((o, x) => ({ ...o, [x.cat]: (o[x.cat] || 0) + x.amount }), {})).sort((a, b) => b[1] - a[1]);
   const now = parseKey(today), months = Array.from({ length: 6 }, (_, i) => keyOf(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)).slice(0, 7)).map((k) => ({ key: k, v: Math.round(sum(g.money.filter((x) => x.date.slice(0, 7) === k), 'out')), label: fmt(k + '-01', { month: 'long', year: 'numeric' }), short: fmt(k + '-01', { month: 'short' }) }));
   return <>    <div class="trio"><Card i={0} class="stat"><span class="bubble"><ArrowDownLeft size={17} /></span><strong>{money(inn)}</strong><b>Received</b></Card><Card i={1} class="stat accent"><span class="bubble"><ArrowUpRight size={17} /></span><strong>{money(out)}</strong><b>Spent</b></Card><Card i={2} class="stat"><span class="bubble"><Wallet size={17} /></span><strong>{money(inn - out)}</strong><b>Left over</b></Card></div>
+    {bz.length > 0 && <div class="nudges inl"><button type="button" onClick={() => go('projects')}><FolderKanban size={17} />Your {w('projects').toLowerCase()} made <b>{profit < 0 ? '−' : ''}{money(Math.abs(profit))}</b> this month, kept separate from this page</button></div>}
     <div class="two"><Card title="Spending by month"><Bars data={months} unit={cur} empty="Nothing logged yet." /></Card>
       <Card title="This month by category">{cats.length ? <ul class="cats">{cats.map(([c, n]) => <li key={c}><span>{c}</span><b>{money(n)}</b><div class="track slim"><i style={{ width: `${n / cats[0][1] * 100}%` }} /></div></li>)}</ul> : <Empty icon={Wallet} title="No spending this month" />}</Card></div>
     <Card title="Entries">{g.money.length ? <ul class="past">{g.money.sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at).slice(0, 40).map((x) => <li key={x.id}><span>{x.dir === 'in' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><b>{x.note || x.cat}</b><small>{relDay(x.date, today)}</small><em>{x.dir === 'in' ? '+' : '−'}{money(x.amount)}</em><Menu label="More for this entry" items={[[Pencil, 'Edit', () => edit('money', x)], [Trash2, 'Delete', () => act.remove({ ...x, title: x.note || x.cat })]]} /></li>)}</ul> : <Empty icon={Wallet} title="No entries yet" />}</Card></>;
