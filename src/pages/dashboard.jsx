@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Plus, ArrowUpRight, Flame, Coins, Heart, Zap, ListChecks, HeartPulse, Gift, Wallet, Target, CalendarPlus, Dumbbell, Moon, Receipt, CalendarCheck } from 'lucide-preact';
+import { Plus, ArrowUpRight, Flame, Coins, Heart, Zap, ListChecks, HeartPulse, Gift, Wallet, Target, CalendarPlus, Dumbbell, Moon, Receipt, CalendarCheck, Contact } from 'lucide-preact';
 import { useApp, Card, Btn, Seg, TaskRow, Empty, STAT_ICON, Meter, IconBtn, cx } from '../ui.jsx';
 import { Roll, Ring, Spark, Bars, Donut, colorOf } from '../charts.jsx';
 import { headline } from '../words.js';
@@ -7,12 +7,14 @@ import { STATS } from '../game.js';
 import { range, weekOf, fmt, parseKey, weekday, addDays, relDay } from '../dates.js';
 import { City, BossArt, KanjiText, EnmaMark, Barcode, CoastStrip } from '../art.jsx';
 import { nextDue } from '../bills.js';
+import { projectStats, sorted } from '../projects.js';
+import { Tile } from './projects.jsx';
 import { CheckIn } from './life.jsx';
 
 export const xpSeries = (g, today, n, f = 'xp') => range(today, n).map((k) => ({ key: k, v: g.days[k]?.[f] || 0, label: fmt(k, { weekday: 'short', day: 'numeric', month: 'short' }), short: n <= 7 ? fmt(k, { weekday: 'short' }) : fmt(k) }));
 
 export function Dashboard() {
-  const { g, w, today, rpg, css, set, edit, go, agendaToday } = useApp();
+  const { g, w, today, rpg, css, set, edit, go, agendaToday, openProject } = useApp();
   const [span, setSpan] = useState(7), [pick, setPick] = useState(today);
   const list = agendaToday.map((t) => ({ t, log: g.logOf(t, today) })), done = list.filter((x) => x.log?.type === 'done').length, pct = list.length ? done / list.length : 0;
   const h = new Date().getHours(), hello = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening', name = g.profile?.name;
@@ -33,9 +35,10 @@ export function Dashboard() {
     [Zap, g.energy, w('energy'), `of ${g.energyMax} left today`, null, g.energy / g.energyMax],
   ];
   const bills = g.bill.filter((b) => !b.auto).map((b) => ({ b, d: nextDue(b, today, g.isPaid) })).filter((x) => x.d && x.d <= addDays(today, 3)).sort((x, y) => x.d.localeCompare(y.d)), wd = weekday(today), nudge = (wd === 0 || wd === 1) && !g.review.some((r) => r.id === `review:${weekOf(addDays(today, -1))[0]}` && (r.good || r.change || r.focus));
+  const proj = sorted(g.project).filter((p) => p.status === 'building' || p.status === 'live').map((p) => ({ p, s: projectStats(g, p, today) })), follow = proj.flatMap((x) => x.s.follow.map((c) => ({ c, p: x.p })));
   return <>
     <div class="title"><div><h1>{hello}{name ? `, ${name}` : ''}</h1><p>{parseKey(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></div>
-    {(bills.length > 0 || nudge) && <div class="nudges">{bills.length > 0 && <button type="button" onClick={() => edit('event', { ext: 'bill' })}><Receipt size={17} /><b>{bills[0].b.name}</b> {bills[0].d < today ? 'is overdue' : `is due ${relDay(bills[0].d, today).toLowerCase()}`}{bills.length > 1 && `, and ${bills.length - 1} more`}</button>}{nudge && <button type="button" onClick={() => go('review')}><CalendarCheck size={17} />Your week is ready to review</button>}</div>}
+    {(bills.length > 0 || nudge || follow.length > 0) && <div class="nudges">{bills.length > 0 && <button type="button" onClick={() => edit('event', { ext: 'bill' })}><Receipt size={17} /><b>{bills[0].b.name}</b> {bills[0].d < today ? 'is overdue' : `is due ${relDay(bills[0].d, today).toLowerCase()}`}{bills.length > 1 && `, and ${bills.length - 1} more`}</button>}{follow.length > 0 && <button type="button" onClick={() => openProject(follow[0].p.id)}><Contact size={17} />Follow up with <b>{follow[0].c.name}</b>{follow.length > 1 && `, and ${follow.length - 1} more`}</button>}{nudge && <button type="button" onClick={() => go('review')}><CalendarCheck size={17} />Your week is ready to review</button>}</div>}
     <div class="dash">
       <Card class="heroCard accent" i={0}>
         {css === 'rpg' && <City />}{css === 'coast' && <CoastStrip />}{css === 'rpg' && <div class="corpid" aria-hidden="true"><EnmaMark /><b>ENMA CORPORATION</b><KanjiText t="全ての行いは記録される" /></div>}
@@ -61,6 +64,7 @@ export function Dashboard() {
       </Card>
       <Card class="checkCard" i={7} title={w('checkin')}><CheckIn date={today} /></Card>
       <div class="quick" style={{ '--i': 8 }}>{[[Dumbbell, 'Start a workout', () => go('fitness')], [Wallet, 'Log spending', () => edit('money')], [Target, `New ${w('goal')}`, () => edit('goal')], rpg ? [Gift, `New ${w('reward')}`, () => edit('reward')] : [CalendarPlus, 'New event', () => edit('event')]].map(([I, t, f]) => <button type="button" key={t} onClick={f}><span class="bubble"><I size={17} /></span>{t}</button>)}</div>
+      {proj.length > 0 && <Card class="bossMini" i={9} title={w('projects')} action={<Btn kind="ghost" onClick={() => go('projects')}>See all</Btn>}><div class="pmini">{proj.slice(0, 6).map(({ p, s }) => <button type="button" key={p.id} onClick={() => openProject(p.id)}><Tile p={p} size={40} /><span><b>{p.name}</b><small>{s.next ? `Next: ${s.next.t}` : 'Nothing lined up'}</small></span></button>)}</div></Card>}
       <Card class="chartCard" i={9} title={rpg ? 'XP earned' : 'Things done'} sub={`${range(today, span).reduce((n, k) => n + (g.days[k]?.[F] || 0), 0).toLocaleString()} in the last ${span} days`} action={<Seg label="Time range" value={span} onChange={setSpan} options={[[7, '7 days'], [30, '30 days'], [90, '90 days']]} />}><Bars data={xpSeries(g, today, span, F)} unit={U} empty={`Finish a ${w('task')} and it shows up here.`} /></Card>
       <Card class="mixCard" i={10} title={rpg ? 'Where it came from' : 'Where your time goes'} sub={rpg ? 'XP by area, all time' : 'Things done by area, all time'}><Donut label={rpg ? 'Total XP' : 'Total done'} total={rpg ? g.xp : g.done.length} parts={STATS.map((s, i) => ({ name: w(s), v: rpg ? g.stats[s] : doneBy[i], color: colorOf(s) }))} /></Card>
       {rpg ? <Card class="bossMini" i={11} title={g.boss ? g.boss.name : w('noboss')} sub={g.boss ? g.boss.line : 'Turn a bad habit into something you can beat.'}>{g.boss ? <div class="bm"><BossArt n={g.boss.art} hurt={g.boss.taken / g.boss.hp} coast={css === 'coast'} /><div><Meter kind="boss" value={g.boss.left} max={g.boss.hp} label={w('hp')} /><Btn onClick={() => go('boss')}>View {w('Boss').toLowerCase()}</Btn></div></div> : <Btn kind="main" onClick={() => edit('boss')}>{w('startBoss')}</Btn>}</Card>

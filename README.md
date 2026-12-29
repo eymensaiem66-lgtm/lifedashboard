@@ -9,6 +9,7 @@ A life dashboard: tasks, repeating habits, goals, a calendar, fitness, wellbeing
 - **Quick add** files a typed line like "gym tomorrow 6pm" or "spent 12.50 on lunch". On Windows, press Ctrl + Shift + Space from anywhere.
 - **Calendars** from Google, Apple or Outlook appear by link in the Windows app, or from a file anywhere.
 - **Reminders** keep working on Windows with the window closed. For phones, Settings can make a file your phone's calendar opens.
+- **Projects** hold your apps, businesses and team work: tasks, milestones, links and notes, plus money and contacts for a business. Add `#name` in Quick add to file something under one.
 - **Habits** each get their own colour and a GitHub-style heatmap. Open one for its streak, longest run, usual time, goal and records, or to correct a past day.
 - **Weekly review, bills, subscriptions and savings goals** are built in.
 
@@ -33,7 +34,7 @@ In Forge, open **Export**, choose **JSON** and download it. In ACRION OS, go to 
 
 1. Go to https://console.firebase.google.com and create a project. You can say no to Analytics.
 2. **Authentication > Sign-in method:** turn on **Google**.
-3. **Authentication > Settings > Authorized domains:** make sure `localhost` is listed (the Windows app needs it). The phone version's address, `acrionos.web.app`, is there already.
+3. **Authentication > Settings > Authorized domains:** make sure `localhost` is listed (the Windows app needs it). Add `eymensaiem66-lgtm.github.io` for the phone version. `acrionos.web.app` is there already.
 4. **Firestore Database:** create a database in production mode. Pick a location near you.
 5. **Firestore Database > Rules:** replace what's there with the contents of `firestore.rules`, then publish. This is what keeps each person's data private from other users.
 6. **Project settings > General > Your apps:** add a **Web** app and copy the `firebaseConfig` block.
@@ -45,13 +46,14 @@ The settings in that block identify your project. They are not passwords.
 
 ## Get it on your phone
 
-The web version is published to `https://acrionos.web.app` by Firebase Hosting, so this repo can stay private. To set it up once:
+**While this repo is public:** set **Settings > Pages > Source** to **GitHub Actions**. Every push to `main` then updates `https://eymensaiem66-lgtm.github.io/lifedashboard/`. Open it in Safari, then **Share > Add to Home Screen**. Making the repo private turns this off.
+
+**To make the repo private,** use Firebase Hosting instead, at `https://acrionos.web.app`:
 
 1. Firebase console: open **Hosting** and press **Get started**. Skip through its steps.
 2. Firebase console: **Project settings > Service accounts > Generate new private key**. This file is a real secret. Never commit it or share it.
 3. This repo: **Settings > Secrets and variables > Actions > New repository secret**. Name it `FIREBASE_SERVICE_ACCOUNT`, paste the whole file as the value, then delete the file from your computer.
-4. Run **Actions > Phone and web version**. After that, every push to `main` updates it.
-5. Open `https://acrionos.web.app` in Safari, then **Share > Add to Home Screen**.
+4. Run **Actions > Phone and web version**, check the new address works, sign in there, then make the repo private.
 
 ## The waitlist page
 
@@ -80,6 +82,7 @@ npm run dist:win   # build the .exe files (on Windows)
 | `src/styles/` | One file per theme family, plus the shared layout |
 | `src/art.jsx` | Backgrounds, portraits and bosses, all drawn in code |
 | `src/store.js`, `src/sync.js`, `src/cloud.js` | Saving, merging devices, Firebase |
+| `src/projects.js` | Projects, milestones, business money and contacts |
 | `src/capture.js`, `src/review.js`, `src/bills.js`, `src/ics.js`, `src/reminders.js` | Quick add, weekly review, bills, calendar files, reminders |
 | `src/fitness/` | Exercise list, workout maths, coach rules, Forge import |
 | `electron/` | The Windows app shell |

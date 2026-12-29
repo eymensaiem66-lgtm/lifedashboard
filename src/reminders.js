@@ -9,6 +9,7 @@ export function remindersBetween(g, today, from, to, { lead = 10 } = {}) {
     for (const e of g.event) if (e.date === date && e.time && !e.cont) add(`e:${e.id}:${date}`, at(date, e.time, lead), e.title, lead ? `Starts at ${e.time}` : e.time, 'calendar');
   }
   for (const b of g.bill) if (!b.auto) { const d = nextDue(b, today, g.isPaid); if (d === today) add(`b0:${b.id}:${d}`, at(today, '09:00'), `${b.name} is due today`, 'Open Money to mark it paid', 'money'); if (d === addDays(today, 1)) add(`b1:${b.id}:${d}`, at(today, '09:00'), `${b.name} is due tomorrow`, '', 'money'); }
+  for (const e of g.event) if (e.ext === 'project' && e.date === today) add(`p:${e.id}:${today}`, at(today, '09:00'), e.title, 'Today', 'projects');
   if (weekday(today) === 0) add(`r:${today}`, at(today, '18:00'), 'Your week is ready to review', 'See what you did and plan the next one', 'review');
   return out.sort((a, b) => a.when - b.when);
 }

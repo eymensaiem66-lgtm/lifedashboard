@@ -12,6 +12,7 @@ import './styles/glass.css';
 import './styles/rpg.css';
 import './styles/coast.css';
 import './styles/habits.css';
+import './styles/projects.css';
 import './styles/noir.css';
 import { App } from './app.jsx';
 render(<App />, document.getElementById('app'));

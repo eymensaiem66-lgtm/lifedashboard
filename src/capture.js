@@ -1,4 +1,5 @@
 // Turns one typed line into a task, event, spending entry and so on. Plain rules, no AI.
+import { findTag } from './projects.js';
 import { addDays, weekday, weekOf, parseKey, keyOf } from './dates.js';
 const DAY = { sunday: 0, sun: 0, monday: 1, mon: 1, tuesday: 2, tue: 2, tues: 2, wednesday: 3, wed: 3, weds: 3, thursday: 4, thu: 4, thur: 4, thurs: 4, friday: 5, fri: 5, saturday: 6, sat: 6 };
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -9,7 +10,15 @@ const STAT = [['body', /\b(gym|run|walk|workout|train|swim|football|stretch|wate
 const EVENT = /\b(meeting|appointment|appt|dentist|doctor|interview|birthday|party|wedding|flight|concert|exam|reservation|(?:dinner|lunch|coffee|drinks|call) with)\b/;
 const guess = (l, t, d) => l.find(([, r]) => r.test(t))?.[0] || d;
 
-export function parseLine(raw, today) {
+// "#name" files the line under a project, if there is one with that name
+export function parseLine(raw, today, projects) {
+  const hit = findTag(raw, projects); if (!hit) return read(raw, today);
+  const p = read(hit.text, today); if (!p || !['task', 'event', 'money'].includes(p.kind)) return read(raw, today);
+  if (p.kind === 'money') p.value.cat = p.value.dir === 'in' ? 'Sales' : 'Other';
+  if (p.kind === 'task') { p.value.stat = p.value.stat === 'mind' ? 'craft' : p.value.stat; if (!p.dated && p.value.type === 'once') p.value.date = ''; }
+  p.value.project = hit.project.id; return p;
+}
+function read(raw, today) {
   let s = ` ${raw.trim().replace(/\s+/g, ' ')} `; const low = () => s.toLowerCase(); let m;
   const cut = (re) => { m = low().match(re); if (!m) return null; s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); return m; };
   if (!raw.trim()) return null;
@@ -62,5 +71,5 @@ export function parseLine(raw, today) {
   let diff = 'medium'; if (cut(/ !(easy|low) /)) diff = 'easy'; else if (cut(/ !(hard|high|big) | !!? /)) diff = 'hard';
   const isEvent = cut(/^ event:? /), title = cap(rest()); if (!title) return null; const tt = title.toLowerCase();
   if (isEvent || (!days && EVENT.test(tt) && (time || date))) return { kind: 'event', value: { title, date: date || today, time } };
-  return { kind: 'task', value: { type: days ? 'habit' : 'once', title, date: date || today, time, days: days || [], diff, stat: guess(STAT, tt, 'mind') } };
+  return { kind: 'task', dated: !!(date || time), value: { type: days ? 'habit' : 'once', title, date: date || today, time, days: days || [], diff, stat: guess(STAT, tt, 'mind') } };
 }
